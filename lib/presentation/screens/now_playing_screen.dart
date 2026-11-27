@@ -10,11 +10,11 @@ import '../../core/utils/formatters.dart';
 import '../../data/models/song_model.dart';
 import '../../logic/audio_player_notifier.dart';
 import '../widgets/artwork_box.dart';
-import '../widgets/quality_badge.dart';
 
 /// 02 — Now Playing from pen.dev (qWGN8)
+/// - Full-bleed album backdrop with adaptive multi-stop gradient scrim
 /// - Interactive swipe-down anywhere to dismiss
-/// - Adaptive bottom gradient color extracted from the active song's album artwork
+/// - 3-button centered playback controls + centered Shuffle & Repeat row below
 class NowPlayingScreen extends ConsumerStatefulWidget {
   const NowPlayingScreen({super.key});
 
@@ -78,8 +78,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     }
   }
 
-  /// Samples the lower 35% of the album artwork so the gradient below it
-  /// blends seamlessly with the bottom edge of the cover image.
   Future<Color> _extractBottomDominantColor(Uint8List bytes) async {
     final codec = await ui.instantiateImageCodec(
       bytes,
@@ -94,7 +92,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
 
     const width = 48;
     const height = 48;
-    const startRow = 30; // lower ~37% edge of artwork
+    const startRow = 30;
 
     double rSum = 0;
     double gSum = 0;
@@ -126,13 +124,11 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
       (bSum / count).round(),
     );
 
-    // Keep hue & richness while ensuring comfortable dark contrast for white typography
     final hsl = HSLColor.fromColor(avgColor);
-    final tuned = hsl
+    return hsl
         .withLightness(hsl.lightness.clamp(0.10, 0.24))
         .withSaturation((hsl.saturation * 1.1).clamp(0.0, 0.75))
         .toColor();
-    return tuned;
   }
 
   void _onVerticalDragUpdate(DragUpdateDetails details) {
@@ -159,7 +155,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     final playerState = ref.watch(audioPlayerProvider);
     final song = playerState.currentSong;
 
-    // Trigger adaptive color extraction whenever track changes
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _updateAdaptiveColor(song);
     });
@@ -221,7 +216,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 color: bottomDeepColor,
                 child: Stack(
                   children: [
-                    // Full-Bleed Album Backdrop (top 61% of viewport, matching Wg3qK)
+                    // 1. Full-Bleed Album Backdrop (top 61%, matching Wg3qK)
                     Positioned(
                       top: 0,
                       left: 0,
@@ -236,9 +231,29 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                       ),
                     ),
 
-                    // Adaptive Artwork Bottom Fade Gradient (blends cover art into extracted color)
+                    // 2. Top Subtle Gradient Scrim (ensures grabber & status bar legibility)
                     Positioned(
-                      top: screenHeight * 0.28,
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: 110,
+                      child: Container(
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color(0x880D0D0F),
+                              Color(0x000D0D0F),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // 3. Adaptive Bottom Gradient Scrim (nEvU7: melts artwork into extracted color)
+                    Positioned(
+                      top: screenHeight * 0.25,
                       left: 0,
                       right: 0,
                       bottom: 0,
@@ -251,17 +266,18 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                             end: Alignment.bottomCenter,
                             colors: [
                               _adaptiveBgColor.withValues(alpha: 0.0),
-                              _adaptiveBgColor.withValues(alpha: 0.72),
+                              _adaptiveBgColor.withValues(alpha: 0.45),
+                              _adaptiveBgColor.withValues(alpha: 0.88),
                               _adaptiveBgColor,
                               bottomDeepColor,
                             ],
-                            stops: const [0.0, 0.28, 0.52, 1.0],
+                            stops: const [0.0, 0.22, 0.44, 0.60, 1.0],
                           ),
                         ),
                       ),
                     ),
 
-                    // Foreground Player Body
+                    // 4. Foreground Player Body (matching qWGN8 -> iaR3V)
                     SafeArea(
                       child: LayoutBuilder(
                         builder: (context, constraints) {
@@ -279,7 +295,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                       width: 40,
                                       height: 4.5,
                                       decoration: BoxDecoration(
-                                        color: Colors.white.withValues(alpha: 0.42),
+                                        color: Colors.white.withValues(alpha: 0.45),
                                         borderRadius: BorderRadius.circular(3),
                                       ),
                                     ),
@@ -291,7 +307,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                 else
                                   SizedBox(height: screenHeight * 0.22),
 
-                                // Track Info (left-aligned: Song Title 22px Bold, Artist 16px)
+                                // Track Info (left-aligned: Title 22px Bold, Artist 16px)
                                 Text(
                                   song.title,
                                   maxLines: 1,
@@ -315,9 +331,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                   ),
                                 ),
 
-                                const SizedBox(height: 36),
+                                const SizedBox(height: 16),
 
-                                // Sleek Scrubber Section
+                                // Scrubber Section (5px track + elapsed/remaining timestamps)
                                 Column(
                                   children: [
                                     Builder(
@@ -342,7 +358,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                               height: 5,
                                               width: double.infinity,
                                               decoration: BoxDecoration(
-                                                color: Colors.white.withValues(alpha: 0.16),
+                                                color: Colors.white.withValues(alpha: 0.18),
                                                 borderRadius: BorderRadius.circular(3),
                                               ),
                                               child: FractionallySizedBox(
@@ -350,7 +366,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                                 widthFactor: progress,
                                                 child: Container(
                                                   decoration: BoxDecoration(
-                                                    color: Colors.white.withValues(alpha: 0.72),
+                                                    color: Colors.white.withValues(alpha: 0.75),
                                                     borderRadius: BorderRadius.circular(3),
                                                   ),
                                                 ),
@@ -360,7 +376,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                         );
                                       },
                                     ),
-                                    const SizedBox(height: 6),
+                                    const SizedBox(height: 4),
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
@@ -370,7 +386,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                             color: Colors.white.withValues(alpha: 0.65),
                                           ),
                                         ),
-                                        QualityPillBadge(label: song.audioFormatBadge),
                                         Text(
                                           '-${formatMilliseconds(remainingMs.toInt())}',
                                           style: SoraTheme.caption.copyWith(
@@ -382,19 +397,70 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                   ],
                                 ),
 
-                                const SizedBox(height: 38),
+                                const SizedBox(height: 36),
 
-                                // Playback Controls: Shuffle, Rewind, Play/Pause, Fast-Forward, Repeat
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                                // Centered 3 Main Playback Controls (yLhnl in pen.dev)
+                                Center(
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(maxWidth: 267),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap: () => ref.read(audioPlayerProvider.notifier).previous(),
+                                          child: const Padding(
+                                            padding: EdgeInsets.all(6),
+                                            child: Icon(
+                                              Icons.fast_rewind_rounded,
+                                              size: 42,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                        GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap: () => ref.read(audioPlayerProvider.notifier).togglePlayPause(),
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(6),
+                                            child: Icon(
+                                              playerState.isPlaying
+                                                  ? Icons.pause_rounded
+                                                  : Icons.play_arrow_rounded,
+                                              size: 58,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                        GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap: () => ref.read(audioPlayerProvider.notifier).next(),
+                                          child: const Padding(
+                                            padding: EdgeInsets.all(6),
+                                            child: Icon(
+                                              Icons.fast_forward_rounded,
+                                              size: 42,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+
+                                const SizedBox(height: 32),
+
+                                // Centered Shuffle & Repeat Row below controls (s4zVi in pen.dev)
+                                Center(
                                   child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
                                       GestureDetector(
                                         behavior: HitTestBehavior.opaque,
                                         onTap: () => ref.read(audioPlayerProvider.notifier).toggleShuffle(),
                                         child: Padding(
-                                          padding: const EdgeInsets.all(6),
+                                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                                           child: Icon(
                                             LucideIcons.shuffle,
                                             size: 20,
@@ -404,49 +470,12 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                           ),
                                         ),
                                       ),
-                                      GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onTap: () => ref.read(audioPlayerProvider.notifier).previous(),
-                                        child: const Padding(
-                                          padding: EdgeInsets.all(6),
-                                          child: Icon(
-                                            Icons.fast_rewind_rounded,
-                                            size: 42,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ),
-                                      GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onTap: () => ref.read(audioPlayerProvider.notifier).togglePlayPause(),
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(6),
-                                          child: Icon(
-                                            playerState.isPlaying
-                                                ? Icons.pause_rounded
-                                                : Icons.play_arrow_rounded,
-                                            size: 58,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ),
-                                      GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onTap: () => ref.read(audioPlayerProvider.notifier).next(),
-                                        child: const Padding(
-                                          padding: EdgeInsets.all(6),
-                                          child: Icon(
-                                            Icons.fast_forward_rounded,
-                                            size: 42,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ),
+                                      const SizedBox(width: 48),
                                       GestureDetector(
                                         behavior: HitTestBehavior.opaque,
                                         onTap: () => ref.read(audioPlayerProvider.notifier).cycleLoopMode(),
                                         child: Padding(
-                                          padding: const EdgeInsets.all(6),
+                                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                                           child: Icon(
                                             playerState.loopMode == LoopMode.one
                                                 ? LucideIcons.repeat1
@@ -462,7 +491,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                   ),
                                 ),
 
-                                const SizedBox(height: 52),
+                                const SizedBox(height: 44),
                               ],
                             ),
                           );
