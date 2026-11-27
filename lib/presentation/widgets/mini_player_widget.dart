@@ -1,0 +1,149 @@
+import 'dart:ui';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/theme/sora_colors.dart';
+import '../../logic/audio_player_notifier.dart';
+import '../screens/now_playing_screen.dart';
+import 'artwork_box.dart';
+
+/// Floating Mini-Player (xB5cn) from pen.dev
+/// Floating pill capsule (radius 31, blur 24, glass-surface, glass-border)
+class MiniPlayerWidget extends ConsumerWidget {
+  const MiniPlayerWidget({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final playerState = ref.watch(audioPlayerProvider);
+    final currentSong = playerState.currentSong;
+
+    if (currentSong == null) return const SizedBox.shrink();
+
+    return GestureDetector(
+      onTap: () {
+        Navigator.of(context).push(
+          PageRouteBuilder(
+            pageBuilder: (_, _, _) => const NowPlayingScreen(),
+            transitionsBuilder: (_, anim, _, child) {
+              return SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 1),
+                  end: Offset.zero,
+                ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+                child: child,
+              );
+            },
+          ),
+        );
+      },
+      child: Container(
+        height: 54,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(31),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x66000000),
+              offset: Offset(0, 10),
+              blurRadius: 24,
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(31),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: SoraColors.glassSurface,
+                borderRadius: BorderRadius.circular(31),
+                border: Border.all(color: SoraColors.glassBorder, width: 1),
+              ),
+              child: Row(
+                children: [
+                  // 36x36 Mini Album Art
+                  ArtworkBox(
+                    song: currentSong,
+                    width: 36,
+                    height: 36,
+                    borderRadius: 8,
+                    showBorder: false,
+                    iconSize: 16,
+                    isPlaying: playerState.isPlaying,
+                  ),
+                  const SizedBox(width: 12),
+
+                  // Title & Artist
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          currentSong.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: SoraColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          currentSong.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w400,
+                            color: SoraColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(width: 12),
+
+                  // Mini Controls (Solid crisp white pause/play + fast-forward matching pen.dev)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => ref.read(audioPlayerProvider.notifier).togglePlayPause(),
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(
+                            playerState.isPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            size: 26,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => ref.read(audioPlayerProvider.notifier).next(),
+                        child: const Padding(
+                          padding: EdgeInsets.all(6),
+                          child: Icon(
+                            Icons.fast_forward_rounded,
+                            size: 24,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
