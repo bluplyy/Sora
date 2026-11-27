@@ -6,7 +6,6 @@ import '../../core/utils/formatters.dart';
 import '../../data/models/song_model.dart';
 import '../../logic/audio_player_notifier.dart';
 import 'artwork_box.dart';
-import 'quality_badge.dart';
 
 /// Track List Item / Default (pE3Gr) & Playlist Track Row from pen.dev
 class TrackListTile extends ConsumerWidget {
@@ -33,7 +32,8 @@ class TrackListTile extends ConsumerWidget {
     final isCurrent = playerState.currentSong?.id == song.id;
     final isNumbered = index != null;
 
-    return InkWell(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
         height: isNumbered ? 60 : 64,
@@ -100,23 +100,15 @@ class TrackListTile extends ConsumerWidget {
                     ),
                   ),
                   SizedBox(height: isNumbered ? 2 : 3),
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          song.artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: isNumbered ? 12 : 13,
-                            fontWeight: FontWeight.w400,
-                            color: SoraColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: isNumbered ? 6 : 8),
-                      AudioFormatBadge(label: song.audioFormatBadge),
-                    ],
+                  Text(
+                    song.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: isNumbered ? 12 : 13,
+                      fontWeight: FontWeight.w400,
+                      color: SoraColors.textSecondary,
+                    ),
                   ),
                 ],
               ),

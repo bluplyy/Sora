@@ -211,7 +211,6 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
             final song = visibleSongs[i];
             return TrackListTile(
               song: song,
-              titleOverride: song.fileName,
               showDivider: i < visibleSongs.length - 1,
               onTap: () {
                 ref.read(audioPlayerProvider.notifier).setQueueAndPlay(visibleSongs, initialIndex: i);

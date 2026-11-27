@@ -56,10 +56,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   end: Alignment.bottomCenter,
                   colors: [
                     Color(0x000D0D0F),
-                    Color(0xE60D0D0F),
-                    Color(0xFF0D0D0F),
+                    Color(0x550D0D0F),
+                    Color(0xA60D0D0F),
                   ],
-                  stops: [0.0, 0.45, 1.0],
+                  stops: [0.0, 0.5, 1.0],
                 ),
               ),
               child: Column(

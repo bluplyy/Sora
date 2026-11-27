@@ -16,6 +16,10 @@ class AudioQueryRepository {
       return true;
     }
 
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      await Permission.notification.request();
+    }
+
     final audioStatus = await Permission.audio.request();
     if (audioStatus.isGranted) return true;
     final storageStatus = await Permission.storage.request();

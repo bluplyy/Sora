@@ -4,8 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../data/models/song_model.dart';
-import '../../data/repositories/audio_query_repository.dart';
+import '../data/models/song_model.dart';
+import '../data/repositories/audio_query_repository.dart';
+import 'sora_audio_handler.dart';
 
 class AudioPlayerState {
   final List<SoraSong> queue;
@@ -53,16 +54,31 @@ class AudioPlayerState {
 }
 
 class AudioPlayerNotifier extends StateNotifier<AudioPlayerState> {
-  final AudioPlayer _player = AudioPlayer();
+  final SoraAudioHandler? _handler;
+  final AudioQueryRepository? _repo;
+  late final AudioPlayer _player;
+  final bool _ownsPlayer;
 
-  AudioPlayerNotifier() : super(const AudioPlayerState()) {
+  AudioPlayerNotifier({
+    SoraAudioHandler? handler,
+    AudioQueryRepository? repo,
+  })  : _handler = handler,
+        _repo = repo,
+        _ownsPlayer = handler == null,
+        super(const AudioPlayerState()) {
+    _player = handler?.player ?? AudioPlayer();
+    if (handler != null) {
+      handler.onNextRequested = next;
+      handler.onPreviousRequested = previous;
+    }
     _initStreams();
   }
 
   void _initStreams() {
     _player.playerStateStream.listen((playerState) {
+      if (!mounted) return;
       state = state.copyWith(isPlaying: playerState.playing);
-      if (playerState.processingState == ProcessingState.completed) {
+      if (_ownsPlayer && playerState.processingState == ProcessingState.completed) {
         if (state.loopMode == LoopMode.one) {
           _player.seek(Duration.zero);
           _player.play();
@@ -73,10 +89,12 @@ class AudioPlayerNotifier extends StateNotifier<AudioPlayerState> {
     });
 
     _player.positionStream.listen((pos) {
+      if (!mounted) return;
       state = state.copyWith(position: pos);
     });
 
     _player.durationStream.listen((dur) {
+      if (!mounted) return;
       if (dur != null) {
         state = state.copyWith(duration: dur);
       }
@@ -106,6 +124,15 @@ class AudioPlayerNotifier extends StateNotifier<AudioPlayerState> {
       } else {
         return;
       }
+
+      if (_handler != null) {
+        Uint8List? art = song.artworkBytes;
+        if (art == null && _repo != null && song.id > 0) {
+          art = await _repo.getArtwork(song.id);
+        }
+        await _handler.updateNowPlayingMetadata(song, artworkBytes: art);
+      }
+
       await _player.play();
     } catch (e) {
       debugPrint('Playback error: $e');
@@ -132,6 +159,12 @@ class AudioPlayerNotifier extends StateNotifier<AudioPlayerState> {
 
   Future<void> next() async {
     if (state.queue.isEmpty) return;
+    if (state.loopMode == LoopMode.one && state.currentSong != null) {
+      await _player.seek(Duration.zero);
+      await _player.play();
+      return;
+    }
+
     int nextIndex;
     if (state.isShuffle && state.queue.length > 1) {
       nextIndex = (state.currentIndex + 1 + DateTime.now().millisecond) %
@@ -183,7 +216,9 @@ class AudioPlayerNotifier extends StateNotifier<AudioPlayerState> {
 
   @override
   void dispose() {
-    _player.dispose();
+    if (_ownsPlayer) {
+      _player.dispose();
+    }
     super.dispose();
   }
 }
@@ -335,6 +370,8 @@ class RecentSearchesNotifier extends StateNotifier<List<int>> {
   }
 }
 
+final audioHandlerProvider = Provider<SoraAudioHandler?>((ref) => null);
+
 final audioQueryRepositoryProvider = Provider((ref) => AudioQueryRepository());
 
 final librarySongsProvider =
@@ -344,7 +381,10 @@ final librarySongsProvider =
 
 final audioPlayerProvider =
     StateNotifierProvider<AudioPlayerNotifier, AudioPlayerState>((ref) {
-  return AudioPlayerNotifier();
+  return AudioPlayerNotifier(
+    handler: ref.watch(audioHandlerProvider),
+    repo: ref.watch(audioQueryRepositoryProvider),
+  );
 });
 
 final playlistsProvider =

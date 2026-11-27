@@ -1,10 +1,14 @@
+import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/theme/sora_theme.dart';
+import 'logic/audio_player_notifier.dart';
+import 'logic/sora_audio_handler.dart';
 import 'presentation/screens/main_navigation_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   SystemChrome.setSystemUIOverlayStyle(
@@ -16,9 +20,32 @@ void main() {
     ),
   );
 
+  SoraAudioHandler? audioHandler;
+  if (!kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS)) {
+    try {
+      audioHandler = await AudioService.init(
+        builder: () => SoraAudioHandler(),
+        config: const AudioServiceConfig(
+          androidNotificationChannelId: 'com.sora.player.channel.audio',
+          androidNotificationChannelName: 'Sora Playback',
+          androidNotificationOngoing: true,
+          androidStopForegroundOnPause: true,
+        ),
+      );
+    } catch (e) {
+      debugPrint('AudioService init failed: $e');
+    }
+  }
+
   runApp(
-    const ProviderScope(
-      child: SoraApp(),
+    ProviderScope(
+      overrides: [
+        if (audioHandler != null)
+          audioHandlerProvider.overrideWithValue(audioHandler),
+      ],
+      child: const SoraApp(),
     ),
   );
 }

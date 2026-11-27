@@ -5,8 +5,7 @@ import '../../core/theme/sora_colors.dart';
 
 /// Bottom Navigation Bar (G9LpAW) from pen.dev
 /// Floating glass capsule: height 62, cornerRadius 31, padding [6, 8], blur 24
-/// Active tab: fill #0A84FF1F, radius 25, icon & label #0A84FF
-/// Inactive tabs: icon & label $text-primary (#F5F5F7)
+/// Includes smooth sliding blue pill indicator (#0A84FF1F) across tabs.
 class SoraBottomNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -26,6 +25,8 @@ class SoraBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final alignX = -1.0 + (2.0 * currentIndex / (_items.length - 1));
+
     return Container(
       height: 62,
       decoration: BoxDecoration(
@@ -41,61 +42,80 @@ class SoraBottomNavBar extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(31),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
-              color: SoraColors.glassSurface,
+              color: SoraColors.glassDark,
               borderRadius: BorderRadius.circular(31),
               border: Border.all(color: SoraColors.glassBorder, width: 1),
             ),
-            child: Row(
-              children: List.generate(_items.length, (i) {
-                final item = _items[i];
-                final isSelected = currentIndex == i;
-
-                return Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => onTap(i),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      curve: Curves.easeOut,
+            child: Stack(
+              children: [
+                // Sliding blue active pill indicator
+                AnimatedAlign(
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment(alignX, 0.0),
+                  child: FractionallySizedBox(
+                    widthFactor: 1 / _items.length,
+                    heightFactor: 1.0,
+                    child: Container(
                       decoration: BoxDecoration(
-                        color: isSelected
-                            ? SoraColors.navActivePill
-                            : Colors.transparent,
+                        color: SoraColors.navActivePill,
                         borderRadius: BorderRadius.circular(25),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            item.icon,
-                            size: 20,
-                            color: isSelected
-                                ? SoraColors.navActive
-                                : SoraColors.textPrimary,
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            item.label,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: isSelected
-                                  ? FontWeight.w600
-                                  : FontWeight.w500,
-                              color: isSelected
-                                  ? SoraColors.navActive
-                                  : SoraColors.textPrimary,
-                            ),
-                          ),
-                        ],
                       ),
                     ),
                   ),
-                );
-              }),
+                ),
+
+                // Foreground Tab Items
+                Row(
+                  children: List.generate(_items.length, (i) {
+                    final item = _items[i];
+                    final isSelected = currentIndex == i;
+                    final targetColor = isSelected
+                        ? SoraColors.navActive
+                        : SoraColors.textPrimary;
+
+                    return Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => onTap(i),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            TweenAnimationBuilder<Color?>(
+                              duration: const Duration(milliseconds: 220),
+                              tween: ColorTween(
+                                begin: targetColor,
+                                end: targetColor,
+                              ),
+                              builder: (_, color, _) => Icon(
+                                item.icon,
+                                size: 20,
+                                color: color ?? targetColor,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            AnimatedDefaultTextStyle(
+                              duration: const Duration(milliseconds: 220),
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: isSelected
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: targetColor,
+                              ),
+                              child: Text(item.label),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ],
             ),
           ),
         ),

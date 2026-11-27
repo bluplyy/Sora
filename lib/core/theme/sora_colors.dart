@@ -8,6 +8,7 @@ class SoraColors {
   static const Color bgPrimary = Color(0xFF0D0D0F);       // Deep obsidian canvas
   static const Color surfaceCard = Color(0xFF1A1A1E);      // Elevated containers
   static const Color glassSurface = Color(0xBF242429);     // #242429 @ 75%
+  static const Color glassDark = Color(0x80121216);        // Dark translucent blur glass (~50%)
   static const Color glassBorder = Color(0x14FFFFFF);      // #FFFFFF @ 8%
   static const Color divider = Color(0xFF2C2C32);          // 1px subtle separators
 

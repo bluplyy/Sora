@@ -9,7 +9,7 @@ import '../widgets/artwork_box.dart';
 import '../widgets/track_list_tile.dart';
 import '../widgets/translucent_pill_button.dart';
 
-/// 04 — Playlist Detail (RNShf) & Offline Playlists Manager
+/// 04 — Playlists (zROkH) & 05 — Playlist Detail (RNShf) from pen.dev
 class PlaylistsScreen extends ConsumerStatefulWidget {
   const PlaylistsScreen({super.key});
 
@@ -18,8 +18,7 @@ class PlaylistsScreen extends ConsumerStatefulWidget {
 }
 
 class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
-  String? _selectedPlaylistId; // null shows first playlist detail matching RNShf, or list when toggled
-  bool _showList = false;
+  String? _selectedPlaylistId; // null => 04 — Playlists, non-null => 05 — Playlist Detail
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +31,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
         bottom: false,
         child: libraryAsync.when(
           data: (allSongs) {
-            if (_showList || playlists.isEmpty) {
+            if (_selectedPlaylistId == null) {
               return _buildPlaylistsOverview(context, playlists, allSongs);
             }
             final activePlaylist = playlists.firstWhere(
@@ -50,6 +49,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
     );
   }
 
+  /// 04 — Playlists (zROkH)
   Widget _buildPlaylistsOverview(
     BuildContext context,
     List<SoraPlaylist> playlists,
@@ -58,8 +58,10 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 160),
       children: [
+        // Header: "Playlists" + 34x34 circular "+" button
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             const Text('Playlists', style: SoraTheme.screenTitle),
             GestureDetector(
@@ -72,69 +74,171 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                   borderRadius: BorderRadius.circular(17),
                   border: Border.all(color: SoraColors.divider, width: 1),
                 ),
-                child: const Icon(LucideIcons.plus, size: 17, color: SoraColors.textPrimary),
+                child: const Icon(
+                  LucideIcons.plus,
+                  size: 17,
+                  color: SoraColors.textPrimary,
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 16),
-        ...playlists.map((pl) {
-          final plSongs = _resolveSongs(pl, allSongs);
-          return Container(
-            margin: const EdgeInsets.only(bottom: 10),
+
+        const SizedBox(height: 18),
+
+        // Grouped Playlists List Card (cornerRadius: 14, fill: $surface-card, stroke: $divider)
+        if (playlists.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
               color: SoraColors.surfaceCard,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: SoraColors.divider, width: 1),
             ),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              leading: ArtworkBox(
-                song: plSongs.isNotEmpty ? plSongs.first : null,
-                width: 48,
-                height: 48,
-                borderRadius: 8,
-              ),
-              title: Text(
-                pl.name,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: SoraColors.textPrimary,
-                ),
-              ),
-              subtitle: Text(
-                '${plSongs.length} songs',
+            child: const Center(
+              child: Text(
+                'No playlists yet. Tap + to create one.',
                 style: SoraTheme.artist,
               ),
-              trailing: const Icon(LucideIcons.chevronRight, size: 18, color: SoraColors.textMuted),
-              onTap: () {
-                setState(() {
-                  _selectedPlaylistId = pl.id;
-                  _showList = false;
-                });
-              },
             ),
-          );
-        }),
+          )
+        else
+          Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: SoraColors.surfaceCard,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: SoraColors.divider, width: 1),
+            ),
+            child: Column(
+              children: List.generate(playlists.length, (i) {
+                final pl = playlists[i];
+                final plSongs = _effectiveSongs(pl, allSongs);
+                final isLast = i == playlists.length - 1;
+                final durationText = _formatTotalDuration(plSongs);
+
+                return InkWell(
+                  onTap: () {
+                    setState(() => _selectedPlaylistId = pl.id);
+                  },
+                  child: Container(
+                    height: 72,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      border: !isLast
+                          ? const Border(
+                              bottom: BorderSide(color: SoraColors.divider, width: 1),
+                            )
+                          : null,
+                    ),
+                    child: Row(
+                      children: [
+                        // 48x48 Thumbnail (2x2 Collage if >= 2 tracks, else single ArtworkBox)
+                        _buildPlaylistThumb(plSongs),
+                        const SizedBox(width: 12),
+
+                        // Playlist Info (title 15px w600, meta 12px $text-secondary)
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                pl.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: SoraColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                plSongs.isEmpty
+                                    ? '0 songs'
+                                    : '${plSongs.length} songs • $durationText',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w400,
+                                  color: SoraColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(width: 8),
+
+                        const Icon(
+                          LucideIcons.chevronRight,
+                          size: 16,
+                          color: SoraColors.textMuted,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ),
       ],
     );
   }
 
+  Widget _buildPlaylistThumb(List<SoraSong> plSongs) {
+    if (plSongs.length < 2) {
+      return ArtworkBox(
+        song: plSongs.isNotEmpty ? plSongs.first : null,
+        width: 48,
+        height: 48,
+        borderRadius: 10,
+        iconSize: 20,
+      );
+    }
+
+    return Container(
+      width: 48,
+      height: 48,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: SoraColors.bgPrimary,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: SoraColors.glassBorder, width: 1),
+      ),
+      child: Column(
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Expanded(child: _collageTile(plSongs, 0, iconSize: 11)),
+                Expanded(child: _collageTile(plSongs, 1, iconSize: 11)),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Row(
+              children: [
+                Expanded(child: _collageTile(plSongs, 2, iconSize: 11)),
+                Expanded(child: _collageTile(plSongs, 3, iconSize: 11)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 05 — Playlist Detail (RNShf)
   Widget _buildPlaylistDetail(
     BuildContext context,
     SoraPlaylist playlist,
     List<SoraSong> allSongs,
   ) {
-    final playlistSongs = playlist.songIds.isEmpty && playlist.id == 'favorites'
-        ? allSongs
-        : _resolveSongs(playlist, allSongs);
-
-    final totalMs = playlistSongs.fold<int>(0, (sum, s) => sum + s.durationMs);
-    final totalMins = (totalMs / 60000).round();
-    final hours = totalMins ~/ 60;
-    final mins = totalMins % 60;
-    final durationLabel = hours > 0 ? '$hours hr $mins mins' : '$mins mins';
+    final playlistSongs = _effectiveSongs(playlist, allSongs);
+    final durationLabel = _formatTotalDuration(playlistSongs);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 2, 20, 160),
@@ -145,7 +249,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
           children: [
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => _showList = true),
+              onTap: () => setState(() => _selectedPlaylistId = null),
               child: const Row(
                 children: [
                   Icon(LucideIcons.chevronLeft, size: 20, color: SoraColors.accentPrimary),
@@ -161,10 +265,14 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                 ],
               ),
             ),
-            GestureDetector(
-              onTap: () => _showCreatePlaylistDialog(context),
-              child: const Icon(LucideIcons.plus, size: 20, color: SoraColors.accentPrimary),
-            ),
+            if (playlist.id != 'favorites')
+              GestureDetector(
+                onTap: () {
+                  ref.read(playlistsProvider.notifier).deletePlaylist(playlist.id);
+                  setState(() => _selectedPlaylistId = null);
+                },
+                child: const Icon(LucideIcons.trash2, size: 18, color: SoraColors.textSecondary),
+              ),
           ],
         ),
 
@@ -174,7 +282,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
         Center(
           child: Builder(
             builder: (context) {
-              final collageSize = (MediaQuery.of(context).size.width * 0.51).clamp(170.0, 230.0);
+              final collageSize =
+                  (MediaQuery.of(context).size.width * 0.51).clamp(170.0, 230.0);
               return Container(
                 width: collageSize,
                 height: collageSize,
@@ -252,7 +361,9 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                 label: 'Play',
                 onTap: () {
                   if (playlistSongs.isNotEmpty) {
-                    ref.read(audioPlayerProvider.notifier).setQueueAndPlay(playlistSongs, initialIndex: 0);
+                    ref
+                        .read(audioPlayerProvider.notifier)
+                        .setQueueAndPlay(playlistSongs, initialIndex: 0);
                   }
                 },
               ),
@@ -267,7 +378,9 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                     if (!ref.read(audioPlayerProvider).isShuffle) {
                       ref.read(audioPlayerProvider.notifier).toggleShuffle();
                     }
-                    ref.read(audioPlayerProvider.notifier).setQueueAndPlay(playlistSongs, initialIndex: 0);
+                    ref
+                        .read(audioPlayerProvider.notifier)
+                        .setQueueAndPlay(playlistSongs, initialIndex: 0);
                   }
                 },
               ),
@@ -301,7 +414,9 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                       .removeSongFromPlaylist(playlist.id, song.id)
                   : null,
               onTap: () {
-                ref.read(audioPlayerProvider.notifier).setQueueAndPlay(playlistSongs, initialIndex: i);
+                ref
+                    .read(audioPlayerProvider.notifier)
+                    .setQueueAndPlay(playlistSongs, initialIndex: i);
               },
             );
           }),
@@ -309,7 +424,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
     );
   }
 
-  Widget _collageTile(List<SoraSong> songs, int index) {
+  Widget _collageTile(List<SoraSong> songs, int index, {double iconSize = 22}) {
     final song = songs.isEmpty ? null : songs[index % songs.length];
     return ArtworkBox(
       song: song,
@@ -317,13 +432,24 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
       height: double.infinity,
       borderRadius: 0,
       showBorder: false,
-      iconSize: 22,
+      iconSize: iconSize,
     );
   }
 
-  List<SoraSong> _resolveSongs(SoraPlaylist playlist, List<SoraSong> allSongs) {
+  List<SoraSong> _effectiveSongs(SoraPlaylist playlist, List<SoraSong> allSongs) {
+    if (playlist.songIds.isEmpty && playlist.id == 'favorites') {
+      return allSongs;
+    }
     final map = {for (final s in allSongs) s.id: s};
     return playlist.songIds.map((id) => map[id]).whereType<SoraSong>().toList();
+  }
+
+  String _formatTotalDuration(List<SoraSong> songs) {
+    final totalMs = songs.fold<int>(0, (sum, s) => sum + s.durationMs);
+    final totalMins = (totalMs / 60000).round();
+    final hours = totalMins ~/ 60;
+    final mins = totalMins % 60;
+    return hours > 0 ? '$hours hr $mins mins' : '$mins mins';
   }
 
   void _showCreatePlaylistDialog(BuildContext context) {

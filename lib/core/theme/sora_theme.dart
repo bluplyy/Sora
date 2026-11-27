@@ -1,25 +1,18 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'sora_colors.dart';
 
-/// Typography Scale from pen.dev — 00 Sora Design System
+/// Typography Scale from pen.dev — 00 Sora Design System (SF Pro Display)
 class SoraTheme {
   SoraTheme._();
 
-  static String? get _fontFamily {
-    if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS)) {
-      return '.SF Pro Text';
-    }
-    return GoogleFonts.inter().fontFamily;
-  }
+  static const String fontFamily = 'SF Pro Display';
 
   static ThemeData get darkTheme {
     return ThemeData(
       brightness: Brightness.dark,
       scaffoldBackgroundColor: SoraColors.bgPrimary,
       primaryColor: SoraColors.accentPrimary,
-      fontFamily: _fontFamily,
+      fontFamily: fontFamily,
       colorScheme: const ColorScheme.dark(
         primary: SoraColors.accentPrimary,
         surface: SoraColors.surfaceCard,
@@ -36,6 +29,7 @@ class SoraTheme {
 
   // 32px • Bold • -0.5px — Large Screen Title
   static const TextStyle screenTitle = TextStyle(
+    fontFamily: fontFamily,
     fontSize: 32,
     fontWeight: FontWeight.w700,
     color: SoraColors.textPrimary,
@@ -45,6 +39,7 @@ class SoraTheme {
 
   // 20px • SemiBold — Section Header
   static const TextStyle sectionHeader = TextStyle(
+    fontFamily: fontFamily,
     fontSize: 20,
     fontWeight: FontWeight.w600,
     color: SoraColors.textPrimary,
@@ -53,6 +48,7 @@ class SoraTheme {
 
   // 16px • Medium — Song Title / Track List Item
   static const TextStyle songTitle = TextStyle(
+    fontFamily: fontFamily,
     fontSize: 16,
     fontWeight: FontWeight.w500,
     color: SoraColors.textPrimary,
@@ -61,6 +57,7 @@ class SoraTheme {
 
   // 13px • Regular — Artist / Subtitle
   static const TextStyle artist = TextStyle(
+    fontFamily: fontFamily,
     fontSize: 13,
     fontWeight: FontWeight.w400,
     color: SoraColors.textSecondary,
@@ -69,6 +66,7 @@ class SoraTheme {
 
   // 11px • Medium — Timestamps / Captions
   static const TextStyle caption = TextStyle(
+    fontFamily: fontFamily,
     fontSize: 11,
     fontWeight: FontWeight.w500,
     color: SoraColors.textSecondary,
@@ -77,6 +75,7 @@ class SoraTheme {
 
   // 11px • SemiBold • 0.8px — Section Label (e.g. AUDIO FILES)
   static const TextStyle sectionLabel = TextStyle(
+    fontFamily: fontFamily,
     fontSize: 11,
     fontWeight: FontWeight.w600,
     color: SoraColors.textSecondary,

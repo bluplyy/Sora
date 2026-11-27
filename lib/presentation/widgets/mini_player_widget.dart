@@ -22,6 +22,8 @@ class MiniPlayerWidget extends ConsumerWidget {
       onTap: () {
         Navigator.of(context).push(
           PageRouteBuilder(
+            opaque: false,
+            barrierColor: Colors.transparent,
             pageBuilder: (_, _, _) => const NowPlayingScreen(),
             transitionsBuilder: (_, anim, _, child) {
               return SlideTransition(
@@ -50,11 +52,11 @@ class MiniPlayerWidget extends ConsumerWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(31),
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+            filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
-                color: SoraColors.glassSurface,
+                color: SoraColors.glassDark,
                 borderRadius: BorderRadius.circular(31),
                 border: Border.all(color: SoraColors.glassBorder, width: 1),
               ),
