@@ -6,9 +6,9 @@ import '../../core/theme/sora_colors.dart';
 import '../../data/models/song_model.dart';
 import '../../logic/audio_player_notifier.dart';
 
-/// Displays real embedded album artwork from the local audio file,
-/// or a clean dark surface placeholder if the track has no cover art.
-class ArtworkBox extends ConsumerWidget {
+/// Displays real embedded album artwork from the local audio file without flickering.
+/// Checks synchronous cache first, and keeps any async future stable across rebuilds.
+class ArtworkBox extends ConsumerStatefulWidget {
   final SoraSong? song;
   final double? width;
   final double? height;
@@ -29,43 +29,94 @@ class ArtworkBox extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = song;
+  ConsumerState<ArtworkBox> createState() => _ArtworkBoxState();
+}
+
+class _ArtworkBoxState extends ConsumerState<ArtworkBox> {
+  Future<Uint8List?>? _artworkFuture;
+  int? _loadedSongId;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncArtworkFuture();
+  }
+
+  @override
+  void didUpdateWidget(covariant ArtworkBox oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.song?.id != widget.song?.id) {
+      _syncArtworkFuture();
+    }
+  }
+
+  void _syncArtworkFuture() {
+    final s = widget.song;
+    if (s == null || s.artworkBytes != null || s.id <= 0) {
+      _artworkFuture = null;
+      _loadedSongId = s?.id;
+      return;
+    }
+
+    final repo = ref.read(audioQueryRepositoryProvider);
+    if (repo.hasCachedArtwork(s.id)) {
+      _artworkFuture = null;
+      _loadedSongId = s.id;
+      return;
+    }
+
+    if (_loadedSongId != s.id || _artworkFuture == null) {
+      _loadedSongId = s.id;
+      _artworkFuture = repo.getArtwork(s.id);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.song;
+    final repo = ref.read(audioQueryRepositoryProvider);
+    final Uint8List? syncBytes = s == null
+        ? null
+        : (s.artworkBytes ?? repo.getCachedArtwork(s.id));
+
     return ClipRRect(
-      borderRadius: BorderRadius.circular(borderRadius),
+      borderRadius: BorderRadius.circular(widget.borderRadius),
       child: Container(
-        width: width,
-        height: height,
+        width: widget.width,
+        height: widget.height,
         decoration: BoxDecoration(
           color: SoraColors.surfaceCard,
-          borderRadius: BorderRadius.circular(borderRadius),
-          border: showBorder
+          borderRadius: BorderRadius.circular(widget.borderRadius),
+          border: widget.showBorder
               ? Border.all(color: SoraColors.glassBorder, width: 1)
               : null,
         ),
         child: s == null
             ? _placeholder()
-            : s.artworkBytes != null
+            : syncBytes != null && syncBytes.isNotEmpty
                 ? Image.memory(
-                    s.artworkBytes!,
+                    syncBytes,
                     fit: BoxFit.cover,
+                    gaplessPlayback: true,
                     errorBuilder: (_, _, _) => _placeholder(),
                   )
-                : FutureBuilder<Uint8List?>(
-                    future: ref.read(audioQueryRepositoryProvider).getArtwork(s.id),
-                    builder: (context, snapshot) {
-                      final bytes = snapshot.data;
-                      if (bytes != null && bytes.isNotEmpty) {
-                        return Image.memory(
-                          bytes,
-                          fit: BoxFit.cover,
-                          gaplessPlayback: true,
-                          errorBuilder: (_, _, _) => _placeholder(),
-                        );
-                      }
-                      return _placeholder();
-                    },
-                  ),
+                : _artworkFuture == null
+                    ? _placeholder()
+                    : FutureBuilder<Uint8List?>(
+                        future: _artworkFuture,
+                        builder: (context, snapshot) {
+                          final bytes = snapshot.data;
+                          if (bytes != null && bytes.isNotEmpty) {
+                            return Image.memory(
+                              bytes,
+                              fit: BoxFit.cover,
+                              gaplessPlayback: true,
+                              errorBuilder: (_, _, _) => _placeholder(),
+                            );
+                          }
+                          return _placeholder();
+                        },
+                      ),
       ),
     );
   }
@@ -85,8 +136,10 @@ class ArtworkBox extends ConsumerWidget {
       child: Center(
         child: Icon(
           LucideIcons.disc3,
-          size: iconSize,
-          color: isPlaying ? SoraColors.accentPrimary : SoraColors.textMuted,
+          size: widget.iconSize,
+          color: widget.isPlaying
+              ? SoraColors.accentPrimary
+              : SoraColors.textMuted,
         ),
       ),
     );

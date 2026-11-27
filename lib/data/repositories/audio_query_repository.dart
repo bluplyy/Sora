@@ -73,6 +73,10 @@ class AudioQueryRepository {
     }
   }
 
+  /// Synchronous lookup so widgets with cached artwork render immediately without FutureBuilder flicker.
+  bool hasCachedArtwork(int songId) => _artworkCache.containsKey(songId);
+  Uint8List? getCachedArtwork(int songId) => _artworkCache[songId];
+
   /// Fetches real embedded album artwork bytes from the local audio file.
   Future<Uint8List?> getArtwork(int songId) async {
     if (kIsWeb || songId <= 0) return null;

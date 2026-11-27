@@ -25,25 +25,33 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
     final libraryAsync = ref.watch(librarySongsProvider);
     final playlists = ref.watch(playlistsProvider);
 
-    return Scaffold(
-      backgroundColor: SoraColors.bgPrimary,
-      body: SafeArea(
-        bottom: false,
-        child: libraryAsync.when(
-          data: (allSongs) {
-            if (_selectedPlaylistId == null) {
-              return _buildPlaylistsOverview(context, playlists, allSongs);
-            }
-            final activePlaylist = playlists.firstWhere(
-              (p) => p.id == _selectedPlaylistId,
-              orElse: () => playlists.first,
-            );
-            return _buildPlaylistDetail(context, activePlaylist, allSongs);
-          },
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: SoraColors.accentPrimary),
+    return PopScope(
+      canPop: _selectedPlaylistId == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selectedPlaylistId != null) {
+          setState(() => _selectedPlaylistId = null);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: SoraColors.bgPrimary,
+        body: SafeArea(
+          bottom: false,
+          child: libraryAsync.when(
+            data: (allSongs) {
+              if (_selectedPlaylistId == null) {
+                return _buildPlaylistsOverview(context, playlists, allSongs);
+              }
+              final activePlaylist = playlists.firstWhere(
+                (p) => p.id == _selectedPlaylistId,
+                orElse: () => playlists.first,
+              );
+              return _buildPlaylistDetail(context, activePlaylist, allSongs);
+            },
+            loading: () => const Center(
+              child: CircularProgressIndicator(color: SoraColors.accentPrimary),
+            ),
+            error: (e, _) => Center(child: Text('$e', style: SoraTheme.artist)),
           ),
-          error: (e, _) => Center(child: Text('$e', style: SoraTheme.artist)),
         ),
       ),
     );
@@ -267,11 +275,12 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
             ),
             if (playlist.id != 'favorites')
               GestureDetector(
-                onTap: () {
-                  ref.read(playlistsProvider.notifier).deletePlaylist(playlist.id);
-                  setState(() => _selectedPlaylistId = null);
-                },
-                child: const Icon(LucideIcons.trash2, size: 18, color: SoraColors.textSecondary),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _confirmDeletePlaylist(context, playlist),
+                child: const Padding(
+                  padding: EdgeInsets.all(6),
+                  child: Icon(LucideIcons.trash2, size: 18, color: SoraColors.textSecondary),
+                ),
               ),
           ],
         ),
@@ -450,6 +459,34 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
     final hours = totalMins ~/ 60;
     final mins = totalMins % 60;
     return hours > 0 ? '$hours hr $mins mins' : '$mins mins';
+  }
+
+  void _confirmDeletePlaylist(BuildContext context, SoraPlaylist playlist) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: SoraColors.surfaceCard,
+        title: const Text('Delete Playlist', style: TextStyle(color: SoraColors.textPrimary)),
+        content: Text(
+          'Are you sure you want to delete "${playlist.name}"?',
+          style: const TextStyle(color: SoraColors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: SoraColors.textSecondary)),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              ref.read(playlistsProvider.notifier).deletePlaylist(playlist.id);
+              setState(() => _selectedPlaylistId = null);
+            },
+            child: const Text('Delete', style: TextStyle(color: SoraColors.accentPrimary)),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showCreatePlaylistDialog(BuildContext context) {

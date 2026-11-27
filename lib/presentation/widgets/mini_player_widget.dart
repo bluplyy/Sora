@@ -24,20 +24,20 @@ class MiniPlayerWidget extends ConsumerWidget {
           PageRouteBuilder(
             opaque: false,
             barrierColor: Colors.transparent,
-            transitionDuration: const Duration(milliseconds: 420),
-            reverseTransitionDuration: const Duration(milliseconds: 420),
+            transitionDuration: const Duration(milliseconds: 380),
+            reverseTransitionDuration: const Duration(milliseconds: 360),
             pageBuilder: (_, _, _) => const NowPlayingScreen(),
             transitionsBuilder: (_, anim, _, child) {
               final curved = CurvedAnimation(
                 parent: anim,
-                curve: Curves.easeOutCubic,
-                reverseCurve: Curves.easeInCubic,
+                curve: const Cubic(0.22, 1.0, 0.36, 1.0),
+                reverseCurve: const Cubic(0.32, 0.0, 0.24, 1.0),
               );
               return FadeTransition(
                 opacity: curved,
                 child: SlideTransition(
                   position: Tween<Offset>(
-                    begin: const Offset(0, 0.08),
+                    begin: const Offset(0, 0.06),
                     end: Offset.zero,
                   ).animate(curved),
                   child: child,
@@ -75,6 +75,7 @@ class MiniPlayerWidget extends ConsumerWidget {
                   // 36x36 Mini Album Art with Hero tag for morph transition
                   Hero(
                     tag: 'sora_now_playing_artwork',
+                    createRectTween: (begin, end) => RectTween(begin: begin, end: end),
                     child: ArtworkBox(
                       song: currentSong,
                       width: 36,
