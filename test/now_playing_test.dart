@@ -57,7 +57,8 @@ void main() {
     );
 
     await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('Test Local Track'), findsOneWidget);
     expect(find.text('Local Artist'), findsOneWidget);

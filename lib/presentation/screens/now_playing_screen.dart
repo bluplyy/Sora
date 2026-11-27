@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -12,9 +13,10 @@ import '../../logic/audio_player_notifier.dart';
 import '../widgets/artwork_box.dart';
 
 /// 02 — Now Playing from pen.dev (qWGN8)
-/// - Full-bleed album backdrop with adaptive multi-stop gradient scrim
+/// - Hero Album Artwork card (cornerRadius 20, glass-border)
+/// - Animated Mesh Gradient background derived from the active song's artwork colors
 /// - Interactive swipe-down anywhere to dismiss
-/// - 3-button centered playback controls + centered Shuffle & Repeat row below
+/// - Centered 3-button playback controls + Shuffle & Repeat row below
 class NowPlayingScreen extends ConsumerStatefulWidget {
   const NowPlayingScreen({super.key});
 
@@ -23,13 +25,22 @@ class NowPlayingScreen extends ConsumerStatefulWidget {
 }
 
 class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   double _dragOffsetY = 0;
   late final AnimationController _snapController;
   Animation<double>? _snapAnimation;
 
+  late final AnimationController _meshController;
+
   int? _lastColorSongId;
-  Color _adaptiveBgColor = SoraColors.bgPrimary;
+  List<Color> _meshColors = _defaultMeshColors;
+
+  static const List<Color> _defaultMeshColors = [
+    Color(0xFF1F1622),
+    Color(0xFF141824),
+    Color(0xFF241219),
+    Color(0xFF111216),
+  ];
 
   @override
   void initState() {
@@ -42,15 +53,21 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
           setState(() => _dragOffsetY = _snapAnimation!.value);
         }
       });
+
+    _meshController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 14),
+    )..repeat();
   }
 
   @override
   void dispose() {
     _snapController.dispose();
+    _meshController.dispose();
     super.dispose();
   }
 
-  Future<void> _updateAdaptiveColor(SoraSong? song) async {
+  Future<void> _updateArtworkPalette(SoraSong? song) async {
     if (song == null || song.id == _lastColorSongId) return;
     _lastColorSongId = song.id;
 
@@ -61,24 +78,26 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
 
     if (bytes == null || bytes.isEmpty) {
       if (mounted) {
-        setState(() => _adaptiveBgColor = SoraColors.bgPrimary);
+        setState(() => _meshColors = _defaultMeshColors);
       }
       return;
     }
 
     try {
-      final extracted = await _extractBottomDominantColor(bytes);
+      final palette = await _extractQuadrantPalette(bytes);
       if (mounted && _lastColorSongId == song.id) {
-        setState(() => _adaptiveBgColor = extracted);
+        setState(() => _meshColors = palette);
       }
     } catch (_) {
       if (mounted && _lastColorSongId == song.id) {
-        setState(() => _adaptiveBgColor = SoraColors.bgPrimary);
+        setState(() => _meshColors = _defaultMeshColors);
       }
     }
   }
 
-  Future<Color> _extractBottomDominantColor(Uint8List bytes) async {
+  /// Extracts 4 distinct rich colors from the 4 quadrants of the album artwork
+  /// to feed the Apple Music-style Animated Mesh Gradient.
+  Future<List<Color>> _extractQuadrantPalette(Uint8List bytes) async {
     final codec = await ui.instantiateImageCodec(
       bytes,
       targetWidth: 48,
@@ -88,47 +107,45 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     final image = frame.image;
     final byteData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
     image.dispose();
-    if (byteData == null) return SoraColors.bgPrimary;
+    if (byteData == null) return _defaultMeshColors;
 
-    const width = 48;
-    const height = 48;
-    const startRow = 30;
+    const size = 48;
+    const half = 24;
 
-    double rSum = 0;
-    double gSum = 0;
-    double bSum = 0;
-    int count = 0;
-
-    for (int y = startRow; y < height; y++) {
-      for (int x = 0; x < width; x++) {
-        final offset = (y * width + x) * 4;
-        final r = byteData.getUint8(offset);
-        final g = byteData.getUint8(offset + 1);
-        final b = byteData.getUint8(offset + 2);
-        final a = byteData.getUint8(offset + 3);
-        if (a < 128) continue;
-
-        rSum += r;
-        gSum += g;
-        bSum += b;
-        count++;
+    Color sampleRegion(int x0, int y0, int x1, int y1) {
+      double r = 0, g = 0, b = 0;
+      int count = 0;
+      for (int y = y0; y < y1; y++) {
+        for (int x = x0; x < x1; x++) {
+          final offset = (y * size + x) * 4;
+          final a = byteData.getUint8(offset + 3);
+          if (a < 128) continue;
+          r += byteData.getUint8(offset);
+          g += byteData.getUint8(offset + 1);
+          b += byteData.getUint8(offset + 2);
+          count++;
+        }
       }
+      if (count == 0) return const Color(0xFF1A1A20);
+      final raw = Color.fromARGB(
+        255,
+        (r / count).round(),
+        (g / count).round(),
+        (b / count).round(),
+      );
+      final hsl = HSLColor.fromColor(raw);
+      return hsl
+          .withLightness(hsl.lightness.clamp(0.16, 0.34))
+          .withSaturation((hsl.saturation * 1.2).clamp(0.18, 0.85))
+          .toColor();
     }
 
-    if (count == 0) return SoraColors.bgPrimary;
-
-    final avgColor = Color.fromARGB(
-      255,
-      (rSum / count).round(),
-      (gSum / count).round(),
-      (bSum / count).round(),
-    );
-
-    final hsl = HSLColor.fromColor(avgColor);
-    return hsl
-        .withLightness(hsl.lightness.clamp(0.10, 0.24))
-        .withSaturation((hsl.saturation * 1.1).clamp(0.0, 0.75))
-        .toColor();
+    return [
+      sampleRegion(0, 0, half, half),
+      sampleRegion(half, 0, size, half),
+      sampleRegion(0, half, half, size),
+      sampleRegion(half, half, size, size),
+    ];
   }
 
   void _onVerticalDragUpdate(DragUpdateDetails details) {
@@ -156,7 +173,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     final song = playerState.currentSong;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _updateAdaptiveColor(song);
+      _updateArtworkPalette(song);
     });
 
     if (song == null) {
@@ -186,16 +203,16 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
       );
     }
 
-    final screenHeight = MediaQuery.of(context).size.height;
+    final screenSize = MediaQuery.of(context).size;
     final currentMs = playerState.position.inMilliseconds.toDouble();
     final maxMs = playerState.duration.inMilliseconds > 0
         ? playerState.duration.inMilliseconds.toDouble()
         : (song.durationMs > 0 ? song.durationMs.toDouble() : 1.0);
     final progress = (currentMs / maxMs).clamp(0.0, 1.0);
     final remainingMs = (maxMs - currentMs).clamp(0.0, maxMs);
-
-    final bottomDeepColor = Color.lerp(_adaptiveBgColor, const Color(0xFF09090B), 0.35)!;
-    final dragRatio = (_dragOffsetY / screenHeight).clamp(0.0, 1.0);
+    final bottomDeepColor = Color.lerp(_meshColors.first, const Color(0xFF0A0A0C), 0.7)!;
+    final dragRatio = (_dragOffsetY / screenSize.height).clamp(0.0, 1.0);
+    final sheetContentOpacity = (1.0 - dragRatio * 1.4).clamp(0.15, 1.0);
 
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -209,310 +226,433 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
           child: ClipRRect(
             borderRadius: BorderRadius.circular(_dragOffsetY > 4 ? 28 : 0),
             child: Scaffold(
-              backgroundColor: bottomDeepColor,
-              body: AnimatedContainer(
-                duration: const Duration(milliseconds: 350),
-                curve: Curves.easeOut,
-                color: bottomDeepColor,
-                child: Stack(
-                  children: [
-                    // 1. Full-Bleed Album Backdrop (top 61%, matching Wg3qK)
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      height: screenHeight * 0.61,
-                      child: ArtworkBox(
-                        song: song,
-                        borderRadius: 0,
-                        showBorder: false,
-                        iconSize: 72,
-                        isPlaying: false,
+              backgroundColor: Colors.transparent,
+              body: Stack(
+                children: [
+                  // 1. Animated Mesh Gradient Background (fades smoothly during drag-down)
+                  Positioned.fill(
+                    child: Opacity(
+                      opacity: sheetContentOpacity,
+                      child: ColoredBox(
+                        color: bottomDeepColor,
+                        child: AnimatedBuilder(
+                          animation: _meshController,
+                          builder: (context, _) {
+                            return CustomPaint(
+                              painter: _MeshGradientPainter(
+                                t: _meshController.value,
+                                colors: _meshColors,
+                              ),
+                            );
+                          },
+                        ),
                       ),
                     ),
+                  ),
 
-                    // 2. Top Subtle Gradient Scrim (ensures grabber & status bar legibility)
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      height: 110,
+                  // 2. Subtle dark legibility scrim over mesh gradient
+                  Positioned.fill(
+                    child: Opacity(
+                      opacity: sheetContentOpacity,
                       child: Container(
                         decoration: const BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             colors: [
-                              Color(0x880D0D0F),
-                              Color(0x000D0D0F),
+                              Color(0x260A0A0D),
+                              Color(0x400A0A0D),
+                              Color(0x8C08080B),
                             ],
+                            stops: [0.0, 0.5, 1.0],
                           ),
                         ),
                       ),
                     ),
+                  ),
 
-                    // 3. Adaptive Bottom Gradient Scrim (nEvU7: melts artwork into extracted color)
-                    Positioned(
-                      top: screenHeight * 0.25,
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 350),
-                        curve: Curves.easeOut,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              _adaptiveBgColor.withValues(alpha: 0.0),
-                              _adaptiveBgColor.withValues(alpha: 0.45),
-                              _adaptiveBgColor.withValues(alpha: 0.88),
-                              _adaptiveBgColor,
-                              bottomDeepColor,
-                            ],
-                            stops: const [0.0, 0.22, 0.44, 0.60, 1.0],
-                          ),
-                        ),
-                      ),
-                    ),
+                  // 3. Foreground Player Body (matching qWGN8 -> iaR3V)
+                  SafeArea(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final artSize = math.min(
+                          constraints.maxWidth - 54,
+                          constraints.maxHeight * 0.43,
+                        ).clamp(180.0, 360.0);
 
-                    // 4. Foreground Player Body (matching qWGN8 -> iaR3V)
-                    SafeArea(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final bodyContent = Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 24),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Dismiss grabber pill at top center
-                                Center(
-                                  child: GestureDetector(
-                                    onTap: () => Navigator.of(context).pop(),
-                                    child: Container(
-                                      margin: const EdgeInsets.only(top: 10),
-                                      width: 40,
-                                      height: 4.5,
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withValues(alpha: 0.45),
-                                        borderRadius: BorderRadius.circular(3),
+                        final bodyContent = Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Dismiss grabber pill at top center
+                              Center(
+                                child: GestureDetector(
+                                  onTap: () => Navigator.of(context).pop(),
+                                  child: Container(
+                                    margin: const EdgeInsets.only(top: 10),
+                                    width: 40,
+                                    height: 4.5,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.42),
+                                      borderRadius: BorderRadius.circular(3),
+                                    ),
+                                  ),
+                                ),
+                              ),
+
+                              const Spacer(),
+
+                              // Hero Album Artwork Card (morphs smoothly to/from Mini-Player thumbnail)
+                              Center(
+                                child: AnimatedScale(
+                                  scale: playerState.isPlaying ? 1.0 : 0.94,
+                                  duration: const Duration(milliseconds: 300),
+                                  curve: Curves.easeOutCubic,
+                                  child: Container(
+                                    width: artSize,
+                                    height: artSize,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(20),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: _meshColors.first.withValues(alpha: 0.55),
+                                          blurRadius: 36,
+                                          spreadRadius: -4,
+                                          offset: const Offset(0, 18),
+                                        ),
+                                        const BoxShadow(
+                                          color: Color(0x80000000),
+                                          blurRadius: 28,
+                                          offset: Offset(0, 12),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Hero(
+                                      tag: 'sora_now_playing_artwork',
+                                      flightShuttleBuilder: (
+                                        flightContext,
+                                        animation,
+                                        flightDirection,
+                                        fromHeroContext,
+                                        toHeroContext,
+                                      ) {
+                                        return AnimatedBuilder(
+                                          animation: animation,
+                                          builder: (_, _) {
+                                            final radius = ui.lerpDouble(8, 20, animation.value) ?? 16;
+                                            return Material(
+                                              type: MaterialType.transparency,
+                                              child: ArtworkBox(
+                                                song: song,
+                                                borderRadius: radius,
+                                                showBorder: false,
+                                                iconSize: 40,
+                                                isPlaying: false,
+                                              ),
+                                            );
+                                          },
+                                        );
+                                      },
+                                      child: ArtworkBox(
+                                        song: song,
+                                        width: artSize,
+                                        height: artSize,
+                                        borderRadius: 20,
+                                        showBorder: true,
+                                        iconSize: 64,
+                                        isPlaying: false,
                                       ),
                                     ),
                                   ),
                                 ),
+                              ),
 
-                                if (constraints.maxHeight >= 520)
-                                  const Spacer()
-                                else
-                                  SizedBox(height: screenHeight * 0.22),
+                              const Spacer(),
 
-                                // Track Info (left-aligned: Title 22px Bold, Artist 16px)
-                                Text(
-                                  song.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.3,
-                                    color: SoraColors.textPrimary,
-                                  ),
+                              // Track Info (left-aligned: Title 22px Bold, Artist 16px)
+                              Text(
+                                song.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.3,
+                                  color: SoraColors.textPrimary,
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  song.artist,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w400,
-                                    color: Colors.white.withValues(alpha: 0.68),
-                                  ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                song.artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w400,
+                                  color: Colors.white.withValues(alpha: 0.68),
                                 ),
+                              ),
 
-                                const SizedBox(height: 16),
+                              const SizedBox(height: 16),
 
-                                // Scrubber Section (5px track + elapsed/remaining timestamps)
-                                Column(
-                                  children: [
-                                    Builder(
-                                      builder: (barContext) {
-                                        void seekAt(double dx) {
-                                          final box = barContext.findRenderObject() as RenderBox?;
-                                          if (box == null || box.size.width <= 0) return;
-                                          final ratio = (dx / box.size.width).clamp(0.0, 1.0);
-                                          ref.read(audioPlayerProvider.notifier).seek(
-                                            Duration(milliseconds: (ratio * maxMs).toInt()),
-                                          );
-                                        }
+                              // Scrubber Section (5px track + elapsed/remaining timestamps)
+                              Column(
+                                children: [
+                                  Builder(
+                                    builder: (barContext) {
+                                      void seekAt(double dx) {
+                                        final box = barContext.findRenderObject() as RenderBox?;
+                                        if (box == null || box.size.width <= 0) return;
+                                        final ratio = (dx / box.size.width).clamp(0.0, 1.0);
+                                        ref.read(audioPlayerProvider.notifier).seek(
+                                          Duration(milliseconds: (ratio * maxMs).toInt()),
+                                        );
+                                      }
 
-                                        return GestureDetector(
-                                          behavior: HitTestBehavior.opaque,
-                                          onTapDown: (d) => seekAt(d.localPosition.dx),
-                                          onHorizontalDragUpdate: (d) => seekAt(d.localPosition.dx),
+                                      return GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTapDown: (d) => seekAt(d.localPosition.dx),
+                                        onHorizontalDragUpdate: (d) => seekAt(d.localPosition.dx),
+                                        child: Container(
+                                          height: 20,
+                                          alignment: Alignment.center,
                                           child: Container(
-                                            height: 20,
-                                            alignment: Alignment.center,
-                                            child: Container(
-                                              height: 5,
-                                              width: double.infinity,
-                                              decoration: BoxDecoration(
-                                                color: Colors.white.withValues(alpha: 0.18),
-                                                borderRadius: BorderRadius.circular(3),
-                                              ),
-                                              child: FractionallySizedBox(
-                                                alignment: Alignment.centerLeft,
-                                                widthFactor: progress,
-                                                child: Container(
-                                                  decoration: BoxDecoration(
-                                                    color: Colors.white.withValues(alpha: 0.75),
-                                                    borderRadius: BorderRadius.circular(3),
-                                                  ),
+                                            height: 5,
+                                            width: double.infinity,
+                                            decoration: BoxDecoration(
+                                              color: Colors.white.withValues(alpha: 0.18),
+                                              borderRadius: BorderRadius.circular(3),
+                                            ),
+                                            child: FractionallySizedBox(
+                                              alignment: Alignment.centerLeft,
+                                              widthFactor: progress,
+                                              child: Container(
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white.withValues(alpha: 0.8),
+                                                  borderRadius: BorderRadius.circular(3),
                                                 ),
                                               ),
                                             ),
                                           ),
-                                        );
-                                      },
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Text(
-                                          formatDuration(playerState.position),
-                                          style: SoraTheme.caption.copyWith(
-                                            color: Colors.white.withValues(alpha: 0.65),
-                                          ),
                                         ),
-                                        Text(
-                                          '-${formatMilliseconds(remainingMs.toInt())}',
-                                          style: SoraTheme.caption.copyWith(
-                                            color: Colors.white.withValues(alpha: 0.65),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-
-                                const SizedBox(height: 36),
-
-                                // Centered 3 Main Playback Controls (yLhnl in pen.dev)
-                                Center(
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(maxWidth: 267),
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        GestureDetector(
-                                          behavior: HitTestBehavior.opaque,
-                                          onTap: () => ref.read(audioPlayerProvider.notifier).previous(),
-                                          child: const Padding(
-                                            padding: EdgeInsets.all(6),
-                                            child: Icon(
-                                              Icons.fast_rewind_rounded,
-                                              size: 42,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ),
-                                        GestureDetector(
-                                          behavior: HitTestBehavior.opaque,
-                                          onTap: () => ref.read(audioPlayerProvider.notifier).togglePlayPause(),
-                                          child: Padding(
-                                            padding: const EdgeInsets.all(6),
-                                            child: Icon(
-                                              playerState.isPlaying
-                                                  ? Icons.pause_rounded
-                                                  : Icons.play_arrow_rounded,
-                                              size: 58,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ),
-                                        GestureDetector(
-                                          behavior: HitTestBehavior.opaque,
-                                          onTap: () => ref.read(audioPlayerProvider.notifier).next(),
-                                          child: const Padding(
-                                            padding: EdgeInsets.all(6),
-                                            child: Icon(
-                                              Icons.fast_forward_rounded,
-                                              size: 42,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                      );
+                                    },
                                   ),
-                                ),
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        formatDuration(playerState.position),
+                                        style: SoraTheme.caption.copyWith(
+                                          color: Colors.white.withValues(alpha: 0.65),
+                                        ),
+                                      ),
+                                      Text(
+                                        '-${formatMilliseconds(remainingMs.toInt())}',
+                                        style: SoraTheme.caption.copyWith(
+                                          color: Colors.white.withValues(alpha: 0.65),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
 
-                                const SizedBox(height: 32),
+                              const SizedBox(height: 30),
 
-                                // Centered Shuffle & Repeat Row below controls (s4zVi in pen.dev)
-                                Center(
+                              // Centered 3 Main Playback Controls (yLhnl in pen.dev)
+                              Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 267),
                                   child: Row(
-                                    mainAxisSize: MainAxisSize.min,
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
                                       GestureDetector(
                                         behavior: HitTestBehavior.opaque,
-                                        onTap: () => ref.read(audioPlayerProvider.notifier).toggleShuffle(),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                        onTap: () => ref.read(audioPlayerProvider.notifier).previous(),
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(6),
                                           child: Icon(
-                                            LucideIcons.shuffle,
-                                            size: 20,
-                                            color: playerState.isShuffle
-                                                ? SoraColors.accentPrimary
-                                                : Colors.white.withValues(alpha: 0.65),
+                                            Icons.fast_rewind_rounded,
+                                            size: 42,
+                                            color: Colors.white,
                                           ),
                                         ),
                                       ),
-                                      const SizedBox(width: 48),
                                       GestureDetector(
                                         behavior: HitTestBehavior.opaque,
-                                        onTap: () => ref.read(audioPlayerProvider.notifier).cycleLoopMode(),
+                                        onTap: () => ref.read(audioPlayerProvider.notifier).togglePlayPause(),
                                         child: Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                          padding: const EdgeInsets.all(6),
                                           child: Icon(
-                                            playerState.loopMode == LoopMode.one
-                                                ? LucideIcons.repeat1
-                                                : LucideIcons.repeat,
-                                            size: 20,
-                                            color: playerState.loopMode != LoopMode.off
-                                                ? SoraColors.accentPrimary
-                                                : Colors.white.withValues(alpha: 0.65),
+                                            playerState.isPlaying
+                                                ? Icons.pause_rounded
+                                                : Icons.play_arrow_rounded,
+                                            size: 58,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                      GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () => ref.read(audioPlayerProvider.notifier).next(),
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(6),
+                                          child: Icon(
+                                            Icons.fast_forward_rounded,
+                                            size: 42,
+                                            color: Colors.white,
                                           ),
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
+                              ),
 
-                                const SizedBox(height: 44),
-                              ],
-                            ),
+                              const SizedBox(height: 24),
+
+                              // Centered Shuffle & Repeat Row below controls (s4zVi in pen.dev)
+                              Center(
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => ref.read(audioPlayerProvider.notifier).toggleShuffle(),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                        child: Icon(
+                                          LucideIcons.shuffle,
+                                          size: 20,
+                                          color: playerState.isShuffle
+                                              ? SoraColors.accentPrimary
+                                              : Colors.white.withValues(alpha: 0.65),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 48),
+                                    GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => ref.read(audioPlayerProvider.notifier).cycleLoopMode(),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                        child: Icon(
+                                          playerState.loopMode == LoopMode.one
+                                              ? LucideIcons.repeat1
+                                              : LucideIcons.repeat,
+                                          size: 20,
+                                          color: playerState.loopMode != LoopMode.off
+                                              ? SoraColors.accentPrimary
+                                              : Colors.white.withValues(alpha: 0.65),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+
+                              const SizedBox(height: 36),
+                            ],
+                          ),
+                        );
+
+                        if (constraints.maxHeight >= 540) {
+                          return SizedBox(
+                            height: constraints.maxHeight,
+                            child: bodyContent,
                           );
-
-                          if (constraints.maxHeight >= 520) {
-                            return SizedBox(
-                              height: constraints.maxHeight,
-                              child: bodyContent,
-                            );
-                          }
-                          return SingleChildScrollView(child: bodyContent);
-                        },
-                      ),
+                        }
+                        return SingleChildScrollView(child: bodyContent);
+                      },
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
       ),
     );
+  }
+}
+
+/// Paints a smooth, drifting 4-node organic mesh gradient.
+class _MeshGradientPainter extends CustomPainter {
+  final double t;
+  final List<Color> colors;
+
+  const _MeshGradientPainter({
+    required this.t,
+    required this.colors,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFF0A0A0D),
+    );
+
+    final angle = t * 2 * math.pi;
+    final w = size.width;
+    final h = size.height;
+    final maxDim = math.max(w, h);
+
+    final nodes = [
+      (
+        Offset(
+          w * (0.25 + 0.22 * math.cos(angle)),
+          h * (0.22 + 0.16 * math.sin(angle)),
+        ),
+        colors[0],
+        maxDim * 0.85,
+      ),
+      (
+        Offset(
+          w * (0.78 + 0.18 * math.sin(angle * 0.9 + 1.2)),
+          h * (0.28 + 0.20 * math.cos(angle * 1.1)),
+        ),
+        colors[1],
+        maxDim * 0.82,
+      ),
+      (
+        Offset(
+          w * (0.28 + 0.24 * math.sin(angle + 2.4)),
+          h * (0.68 + 0.18 * math.cos(angle * 0.8 + 0.7)),
+        ),
+        colors[2],
+        maxDim * 0.88,
+      ),
+      (
+        Offset(
+          w * (0.76 + 0.20 * math.cos(angle * 1.2 + 3.1)),
+          h * (0.74 + 0.16 * math.sin(angle + 1.8)),
+        ),
+        colors[3],
+        maxDim * 0.84,
+      ),
+    ];
+
+    for (final (center, color, radius) in nodes) {
+      final rect = Rect.fromCircle(center: center, radius: radius);
+      final paint = Paint()
+        ..shader = RadialGradient(
+          colors: [
+            color.withValues(alpha: 0.82),
+            color.withValues(alpha: 0.35),
+            color.withValues(alpha: 0.0),
+          ],
+          stops: const [0.0, 0.48, 1.0],
+        ).createShader(rect);
+      canvas.drawCircle(center, radius, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MeshGradientPainter oldDelegate) {
+    return oldDelegate.t != t || oldDelegate.colors != colors;
   }
 }

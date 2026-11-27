@@ -7,7 +7,7 @@ import '../screens/now_playing_screen.dart';
 import 'artwork_box.dart';
 
 /// Floating Mini-Player (xB5cn) from pen.dev
-/// Floating pill capsule (radius 31, blur 24, glass-surface, glass-border)
+/// Floating dark translucent blur capsule with Hero artwork morph to NowPlayingScreen
 class MiniPlayerWidget extends ConsumerWidget {
   const MiniPlayerWidget({super.key});
 
@@ -24,14 +24,24 @@ class MiniPlayerWidget extends ConsumerWidget {
           PageRouteBuilder(
             opaque: false,
             barrierColor: Colors.transparent,
+            transitionDuration: const Duration(milliseconds: 420),
+            reverseTransitionDuration: const Duration(milliseconds: 420),
             pageBuilder: (_, _, _) => const NowPlayingScreen(),
             transitionsBuilder: (_, anim, _, child) {
-              return SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, 1),
-                  end: Offset.zero,
-                ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
-                child: child,
+              final curved = CurvedAnimation(
+                parent: anim,
+                curve: Curves.easeOutCubic,
+                reverseCurve: Curves.easeInCubic,
+              );
+              return FadeTransition(
+                opacity: curved,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 0.08),
+                    end: Offset.zero,
+                  ).animate(curved),
+                  child: child,
+                ),
               );
             },
           ),
@@ -62,15 +72,18 @@ class MiniPlayerWidget extends ConsumerWidget {
               ),
               child: Row(
                 children: [
-                  // 36x36 Mini Album Art
-                  ArtworkBox(
-                    song: currentSong,
-                    width: 36,
-                    height: 36,
-                    borderRadius: 8,
-                    showBorder: false,
-                    iconSize: 16,
-                    isPlaying: playerState.isPlaying,
+                  // 36x36 Mini Album Art with Hero tag for morph transition
+                  Hero(
+                    tag: 'sora_now_playing_artwork',
+                    child: ArtworkBox(
+                      song: currentSong,
+                      width: 36,
+                      height: 36,
+                      borderRadius: 8,
+                      showBorder: false,
+                      iconSize: 16,
+                      isPlaying: playerState.isPlaying,
+                    ),
                   ),
                   const SizedBox(width: 12),
 
@@ -107,7 +120,7 @@ class MiniPlayerWidget extends ConsumerWidget {
 
                   const SizedBox(width: 12),
 
-                  // Mini Controls (Solid crisp white pause/play + fast-forward matching pen.dev)
+                  // Mini Controls
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
