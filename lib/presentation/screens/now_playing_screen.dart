@@ -98,199 +98,211 @@ class NowPlayingScreen extends ConsumerWidget {
               ),
             ),
 
-            // Foreground Player Body
+            // Foreground Player Body (responsive across all screen heights)
             SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Subtle dismiss grabber pill at top center
-                    Center(
-                      child: GestureDetector(
-                        onTap: () => Navigator.of(context).pop(),
-                        child: Container(
-                          margin: const EdgeInsets.only(top: 8),
-                          width: 38,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.35),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    const Spacer(),
-
-                    // Track Info (left-aligned: Song Title 22px Bold, Artist 16px)
-                    Text(
-                      song.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.3,
-                        color: SoraColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      song.artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w400,
-                        color: SoraColors.textSecondary,
-                      ),
-                    ),
-
-                    const SizedBox(height: 36),
-
-                    // Sleek Scrubber Section (height 5 track bar matching DxHar)
-                    Column(
-                      children: [
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            void seekAt(double dx) {
-                              final ratio = (dx / constraints.maxWidth).clamp(0.0, 1.0);
-                              ref.read(audioPlayerProvider.notifier).seek(
-                                Duration(milliseconds: (ratio * maxMs).toInt()),
-                              );
-                            }
-
-                            return GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTapDown: (d) => seekAt(d.localPosition.dx),
-                              onHorizontalDragUpdate: (d) => seekAt(d.localPosition.dx),
-                              child: Container(
-                                height: 20,
-                                alignment: Alignment.center,
-                                child: Container(
-                                  height: 5,
-                                  width: double.infinity,
-                                  decoration: BoxDecoration(
-                                    color: SoraColors.divider,
-                                    borderRadius: BorderRadius.circular(3),
-                                  ),
-                                  child: FractionallySizedBox(
-                                    alignment: Alignment.centerLeft,
-                                    widthFactor: progress,
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: SoraColors.scrubberActive,
-                                        borderRadius: BorderRadius.circular(3),
-                                      ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                      child: IntrinsicHeight(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Subtle dismiss grabber pill at top center
+                              Center(
+                                child: GestureDetector(
+                                  onTap: () => Navigator.of(context).pop(),
+                                  child: Container(
+                                    margin: const EdgeInsets.only(top: 8),
+                                    width: 38,
+                                    height: 4,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.35),
+                                      borderRadius: BorderRadius.circular(2),
                                     ),
                                   ),
                                 ),
                               ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              formatDuration(playerState.position),
-                              style: SoraTheme.caption,
-                            ),
-                            QualityPillBadge(label: song.audioFormatBadge),
-                            Text(
-                              '-${formatMilliseconds(remainingMs.toInt())}',
-                              style: SoraTheme.caption,
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
 
-                    const SizedBox(height: 38),
+                              const Spacer(),
+                              SizedBox(height: screenHeight * 0.25),
 
-                    // Playback Controls: Shuffle, Rewind, Play/Pause, Fast-Forward, Repeat
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => ref.read(audioPlayerProvider.notifier).toggleShuffle(),
-                            child: Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: Icon(
-                                LucideIcons.shuffle,
-                                size: 20,
-                                color: playerState.isShuffle
-                                    ? SoraColors.accentPrimary
-                                    : SoraColors.textSecondary,
+                              // Track Info (left-aligned: Song Title 22px Bold, Artist 16px)
+                              Text(
+                                song.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.3,
+                                  color: SoraColors.textPrimary,
+                                ),
                               ),
-                            ),
-                          ),
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => ref.read(audioPlayerProvider.notifier).previous(),
-                            child: const Padding(
-                              padding: EdgeInsets.all(6),
-                              child: Icon(
-                                Icons.fast_rewind_rounded,
-                                size: 42,
-                                color: Colors.white,
+                              const SizedBox(height: 4),
+                              Text(
+                                song.artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w400,
+                                  color: SoraColors.textSecondary,
+                                ),
                               ),
-                            ),
-                          ),
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => ref.read(audioPlayerProvider.notifier).togglePlayPause(),
-                            child: Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: Icon(
-                                playerState.isPlaying
-                                    ? Icons.pause_rounded
-                                    : Icons.play_arrow_rounded,
-                                size: 58,
-                                color: Colors.white,
+
+                              const SizedBox(height: 28),
+
+                              // Sleek Scrubber Section (height 5 track bar matching DxHar)
+                              Column(
+                                children: [
+                                  LayoutBuilder(
+                                    builder: (context, scrubberConstraints) {
+                                      void seekAt(double dx) {
+                                        final ratio = (dx / scrubberConstraints.maxWidth).clamp(0.0, 1.0);
+                                        ref.read(audioPlayerProvider.notifier).seek(
+                                          Duration(milliseconds: (ratio * maxMs).toInt()),
+                                        );
+                                      }
+
+                                      return GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTapDown: (d) => seekAt(d.localPosition.dx),
+                                        onHorizontalDragUpdate: (d) => seekAt(d.localPosition.dx),
+                                        child: Container(
+                                          height: 20,
+                                          alignment: Alignment.center,
+                                          child: Container(
+                                            height: 5,
+                                            width: double.infinity,
+                                            decoration: BoxDecoration(
+                                              color: SoraColors.divider,
+                                              borderRadius: BorderRadius.circular(3),
+                                            ),
+                                            child: FractionallySizedBox(
+                                              alignment: Alignment.centerLeft,
+                                              widthFactor: progress,
+                                              child: Container(
+                                                decoration: BoxDecoration(
+                                                  color: SoraColors.scrubberActive,
+                                                  borderRadius: BorderRadius.circular(3),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        formatDuration(playerState.position),
+                                        style: SoraTheme.caption,
+                                      ),
+                                      QualityPillBadge(label: song.audioFormatBadge),
+                                      Text(
+                                        '-${formatMilliseconds(remainingMs.toInt())}',
+                                        style: SoraTheme.caption,
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
-                            ),
-                          ),
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => ref.read(audioPlayerProvider.notifier).next(),
-                            child: const Padding(
-                              padding: EdgeInsets.all(6),
-                              child: Icon(
-                                Icons.fast_forward_rounded,
-                                size: 42,
-                                color: Colors.white,
+
+                              const SizedBox(height: 32),
+
+                              // Playback Controls: Shuffle, Rewind, Play/Pause, Fast-Forward, Repeat
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => ref.read(audioPlayerProvider.notifier).toggleShuffle(),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(6),
+                                        child: Icon(
+                                          LucideIcons.shuffle,
+                                          size: 20,
+                                          color: playerState.isShuffle
+                                              ? SoraColors.accentPrimary
+                                              : SoraColors.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                    GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => ref.read(audioPlayerProvider.notifier).previous(),
+                                      child: const Padding(
+                                        padding: EdgeInsets.all(6),
+                                        child: Icon(
+                                          Icons.fast_rewind_rounded,
+                                          size: 42,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => ref.read(audioPlayerProvider.notifier).togglePlayPause(),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(6),
+                                        child: Icon(
+                                          playerState.isPlaying
+                                              ? Icons.pause_rounded
+                                              : Icons.play_arrow_rounded,
+                                          size: 58,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => ref.read(audioPlayerProvider.notifier).next(),
+                                      child: const Padding(
+                                        padding: EdgeInsets.all(6),
+                                        child: Icon(
+                                          Icons.fast_forward_rounded,
+                                          size: 42,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => ref.read(audioPlayerProvider.notifier).cycleLoopMode(),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(6),
+                                        child: Icon(
+                                          playerState.loopMode == LoopMode.one
+                                              ? LucideIcons.repeat1
+                                              : LucideIcons.repeat,
+                                          size: 20,
+                                          color: playerState.loopMode != LoopMode.off
+                                              ? SoraColors.accentPrimary
+                                              : SoraColors.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
+
+                              const SizedBox(height: 40),
+                            ],
                           ),
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => ref.read(audioPlayerProvider.notifier).cycleLoopMode(),
-                            child: Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: Icon(
-                                playerState.loopMode == LoopMode.one
-                                    ? LucideIcons.repeat1
-                                    : LucideIcons.repeat,
-                                size: 20,
-                                color: playerState.loopMode != LoopMode.off
-                                    ? SoraColors.accentPrimary
-                                    : SoraColors.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-
-                    const SizedBox(height: 52),
-                  ],
-                ),
+                  );
+                },
               ),
             ),
           ],

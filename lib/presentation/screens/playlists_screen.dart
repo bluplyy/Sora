@@ -170,42 +170,51 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
 
         const SizedBox(height: 16),
 
-        // 200x200 Playlist Collage Artwork (2x2 grid, cornerRadius 16, shadow)
+        // Playlist Collage Artwork (2x2 responsive grid, cornerRadius 16, shadow)
         Center(
-          child: Container(
-            width: 200,
-            height: 200,
-            decoration: BoxDecoration(
-              color: SoraColors.surfaceCard,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: SoraColors.glassBorder, width: 1),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x80000000),
-                  offset: Offset(0, 14),
-                  blurRadius: 32,
+          child: Builder(
+            builder: (context) {
+              final collageSize = (MediaQuery.of(context).size.width * 0.51).clamp(170.0, 230.0);
+              return Container(
+                width: collageSize,
+                height: collageSize,
+                decoration: BoxDecoration(
+                  color: SoraColors.surfaceCard,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: SoraColors.glassBorder, width: 1),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x80000000),
+                      offset: Offset(0, 14),
+                      blurRadius: 32,
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Column(
-                children: [
-                  Row(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Column(
                     children: [
-                      _collageTile(playlistSongs, 0),
-                      _collageTile(playlistSongs, 1),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Expanded(child: _collageTile(playlistSongs, 0)),
+                            Expanded(child: _collageTile(playlistSongs, 1)),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Expanded(child: _collageTile(playlistSongs, 2)),
+                            Expanded(child: _collageTile(playlistSongs, 3)),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
-                  Row(
-                    children: [
-                      _collageTile(playlistSongs, 2),
-                      _collageTile(playlistSongs, 3),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           ),
         ),
 
@@ -304,8 +313,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
     final song = songs.isEmpty ? null : songs[index % songs.length];
     return ArtworkBox(
       song: song,
-      width: 99, // inside 200px minus 1px border each side
-      height: 99,
+      width: double.infinity,
+      height: double.infinity,
       borderRadius: 0,
       showBorder: false,
       iconSize: 22,

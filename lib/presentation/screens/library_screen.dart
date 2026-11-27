@@ -42,6 +42,9 @@ class LibraryScreen extends ConsumerWidget {
   }
 
   Widget _buildContent(BuildContext context, WidgetRef ref, List<SoraSong> songs) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final cardSize = (screenWidth * 0.356).clamp(132.0, 180.0);
+
     if (songs.isEmpty) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 150),
@@ -162,9 +165,9 @@ class LibraryScreen extends ConsumerWidget {
 
         const SizedBox(height: 12),
 
-        // Horizontal Album Carousel (140x140 cards, gap 14, radius 12)
+        // Horizontal Album Carousel (responsive square cards, gap 14, radius 12)
         SizedBox(
-          height: 186,
+          height: cardSize + 46,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: recentSongs.length,
@@ -176,14 +179,14 @@ class LibraryScreen extends ConsumerWidget {
                   ref.read(audioPlayerProvider.notifier).setQueueAndPlay(songs, initialIndex: index);
                 },
                 child: SizedBox(
-                  width: 140,
+                  width: cardSize,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       ArtworkBox(
                         song: song,
-                        width: 140,
-                        height: 140,
+                        width: cardSize,
+                        height: cardSize,
                         borderRadius: 12,
                         iconSize: 36,
                       ),
