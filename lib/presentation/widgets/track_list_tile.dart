@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+
 import '../../core/theme/sora_colors.dart';
-import '../../core/utils/formatters.dart';
 import '../../data/models/song_model.dart';
 import '../../logic/audio_player_notifier.dart';
 import 'artwork_box.dart';
+import 'track_options_sheet.dart';
 
 /// Track List Item / Default (pE3Gr) & Playlist Track Row from pen.dev
 class TrackListTile extends ConsumerWidget {
@@ -91,9 +92,7 @@ class TrackListTile extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: isNumbered ? 15 : 16,
-                      fontWeight: isCurrent
-                          ? FontWeight.w600
-                          : FontWeight.w500,
+                      fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w500,
                       color: isCurrent
                           ? SoraColors.accentPrimary
                           : SoraColors.textPrimary,
@@ -119,7 +118,12 @@ class TrackListTile extends ConsumerWidget {
             // Right Meta Context Menu
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => _showTrackOptions(context, ref),
+              onTap: () => showTrackOptionsSheet(
+                context,
+                ref,
+                song,
+                onRemoveFromPlaylist: onRemoveFromPlaylist,
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(6),
                 child: Icon(
@@ -132,105 +136,6 @@ class TrackListTile extends ConsumerWidget {
           ],
         ),
       ),
-    );
-  }
-
-  void _showTrackOptions(BuildContext context, WidgetRef ref) {
-    final playlists = ref.read(playlistsProvider);
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: SoraColors.surfaceCard,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    ArtworkBox(song: song, width: 44, height: 44),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            song.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: SoraColors.textPrimary,
-                            ),
-                          ),
-                          Text(
-                            '${song.artist} • ${song.audioFormatBadge} • ${formatMilliseconds(song.durationMs)}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: SoraColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                const Divider(color: SoraColors.divider),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(LucideIcons.play, color: SoraColors.textPrimary, size: 19),
-                  title: const Text('Play Now', style: TextStyle(color: SoraColors.textPrimary, fontSize: 15)),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    ref.read(audioPlayerProvider.notifier).playSong(song);
-                  },
-                ),
-                ...playlists.map((pl) {
-                  final alreadyIn = pl.songIds.contains(song.id);
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      alreadyIn ? LucideIcons.check : LucideIcons.listPlus,
-                      color: alreadyIn ? SoraColors.accentPrimary : SoraColors.textPrimary,
-                      size: 19,
-                    ),
-                    title: Text(
-                      alreadyIn ? 'Added to ${pl.name}' : 'Add to ${pl.name}',
-                      style: const TextStyle(color: SoraColors.textPrimary, fontSize: 15),
-                    ),
-                    onTap: () {
-                      ref.read(playlistsProvider.notifier).addSongToPlaylist(pl.id, song.id);
-                      Navigator.pop(ctx);
-                    },
-                  );
-                }),
-                if (onRemoveFromPlaylist != null)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(LucideIcons.trash2, color: SoraColors.accentPrimary, size: 19),
-                    title: const Text(
-                      'Remove from Playlist',
-                      style: TextStyle(color: SoraColors.accentPrimary, fontSize: 15),
-                    ),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      onRemoveFromPlaylist!();
-                    },
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 }

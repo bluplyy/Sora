@@ -1,13 +1,12 @@
 import 'dart:typed_data';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/sora_colors.dart';
 import '../../data/models/song_model.dart';
 import '../../logic/audio_player_notifier.dart';
 
-/// Displays real embedded album artwork from the local audio file without flickering.
-/// Checks synchronous cache first, and keeps any async future stable across rebuilds.
+/// Displays real embedded album artwork edge-to-edge without dark edge bleed or flickering.
 class ArtworkBox extends ConsumerStatefulWidget {
   final SoraSong? song;
   final double? width;
@@ -23,7 +22,7 @@ class ArtworkBox extends ConsumerStatefulWidget {
     this.width,
     this.height,
     this.borderRadius = 8,
-    this.showBorder = true,
+    this.showBorder = false,
     this.iconSize = 20,
     this.isPlaying = false,
   });
@@ -79,27 +78,16 @@ class _ArtworkBoxState extends ConsumerState<ArtworkBox> {
         ? null
         : (s.artworkBytes ?? repo.getCachedArtwork(s.id));
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(widget.borderRadius),
-      child: Container(
-        width: widget.width,
-        height: widget.height,
-        decoration: BoxDecoration(
-          color: SoraColors.surfaceCard,
-          borderRadius: BorderRadius.circular(widget.borderRadius),
-          border: widget.showBorder
-              ? Border.all(color: SoraColors.glassBorder, width: 1)
-              : null,
-        ),
+    return SizedBox(
+      width: widget.width,
+      height: widget.height,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(widget.borderRadius),
+        clipBehavior: Clip.antiAlias,
         child: s == null
             ? _placeholder()
             : syncBytes != null && syncBytes.isNotEmpty
-                ? Image.memory(
-                    syncBytes,
-                    fit: BoxFit.cover,
-                    gaplessPlayback: true,
-                    errorBuilder: (_, _, _) => _placeholder(),
-                  )
+                ? _buildImage(syncBytes)
                 : _artworkFuture == null
                     ? _placeholder()
                     : FutureBuilder<Uint8List?>(
@@ -107,12 +95,7 @@ class _ArtworkBoxState extends ConsumerState<ArtworkBox> {
                         builder: (context, snapshot) {
                           final bytes = snapshot.data;
                           if (bytes != null && bytes.isNotEmpty) {
-                            return Image.memory(
-                              bytes,
-                              fit: BoxFit.cover,
-                              gaplessPlayback: true,
-                              errorBuilder: (_, _, _) => _placeholder(),
-                            );
+                            return _buildImage(bytes);
                           }
                           return _placeholder();
                         },
@@ -121,10 +104,24 @@ class _ArtworkBoxState extends ConsumerState<ArtworkBox> {
     );
   }
 
+  Widget _buildImage(Uint8List bytes) {
+    return Image.memory(
+      bytes,
+      width: double.infinity,
+      height: double.infinity,
+      fit: BoxFit.cover,
+      filterQuality: FilterQuality.medium,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) => _placeholder(),
+    );
+  }
+
   Widget _placeholder() {
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
+      width: double.infinity,
+      height: double.infinity,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
@@ -132,6 +129,10 @@ class _ArtworkBoxState extends ConsumerState<ArtworkBox> {
             Color(0xFF141418),
           ],
         ),
+        borderRadius: BorderRadius.circular(widget.borderRadius),
+        border: widget.showBorder
+            ? Border.all(color: SoraColors.glassBorder, width: 1)
+            : null,
       ),
       child: Center(
         child: Icon(

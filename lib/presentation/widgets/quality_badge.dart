@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../core/theme/sora_colors.dart';
 
 /// Badge / Audio Format (yGMzK) from pen.dev
@@ -6,10 +7,7 @@ import '../../core/theme/sora_colors.dart';
 class AudioFormatBadge extends StatelessWidget {
   final String label;
 
-  const AudioFormatBadge({
-    super.key,
-    required this.label,
-  });
+  const AudioFormatBadge({super.key, required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -18,10 +16,7 @@ class AudioFormatBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(
-          color: SoraColors.divider,
-          width: 1,
-        ),
+        border: Border.all(color: SoraColors.divider, width: 1),
       ),
       child: Text(
         label.toUpperCase(),
@@ -42,10 +37,7 @@ class AudioFormatBadge extends StatelessWidget {
 class QualityPillBadge extends StatelessWidget {
   final String label;
 
-  const QualityPillBadge({
-    super.key,
-    required this.label,
-  });
+  const QualityPillBadge({super.key, required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -54,10 +46,7 @@ class QualityPillBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: SoraColors.surfaceCard,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: SoraColors.divider,
-          width: 1,
-        ),
+        border: Border.all(color: SoraColors.divider, width: 1),
       ),
       child: Text(
         label.toUpperCase(),

@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+
 import '../../core/theme/sora_colors.dart';
 import '../../core/theme/sora_theme.dart';
 import '../../data/models/song_model.dart';
@@ -54,20 +55,31 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(LucideIcons.search, size: 17, color: SoraColors.textSecondary),
+                    const Icon(
+                      LucideIcons.search,
+                      size: 17,
+                      color: SoraColors.textSecondary,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: TextField(
                         controller: _controller,
-                        style: const TextStyle(fontSize: 14, color: SoraColors.textPrimary),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: SoraColors.textPrimary,
+                        ),
                         decoration: const InputDecoration(
                           hintText: 'Artists, songs, or albums',
-                          hintStyle: TextStyle(fontSize: 14, color: SoraColors.textMuted),
+                          hintStyle: TextStyle(
+                            fontSize: 14,
+                            color: SoraColors.textMuted,
+                          ),
                           border: InputBorder.none,
                           isDense: true,
                           contentPadding: EdgeInsets.zero,
                         ),
-                        onChanged: (val) => setState(() => _query = val.trim().toLowerCase()),
+                        onChanged: (val) =>
+                            setState(() => _query = val.trim().toLowerCase()),
                       ),
                     ),
                     if (_query.isNotEmpty)
@@ -76,7 +88,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           _controller.clear();
                           setState(() => _query = '');
                         },
-                        child: const Icon(LucideIcons.x, size: 16, color: SoraColors.textSecondary),
+                        child: const Icon(
+                          LucideIcons.x,
+                          size: 16,
+                          color: SoraColors.textSecondary,
+                        ),
                       ),
                   ],
                 ),
@@ -94,7 +110,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ),
                   if (_query.isEmpty)
                     GestureDetector(
-                      onTap: () => ref.read(recentSearchesProvider.notifier).clear(),
+                      onTap: () =>
+                          ref.read(recentSearchesProvider.notifier).clear(),
                       child: const Text(
                         'Clear',
                         style: TextStyle(
@@ -116,7 +133,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     final List<SoraSong> items;
                     if (_query.isEmpty) {
                       final byId = {for (final s in songs) s.id: s};
-                      items = recentIds.map((id) => byId[id]).whereType<SoraSong>().toList();
+                      items = recentIds
+                          .map((id) => byId[id])
+                          .whereType<SoraSong>()
+                          .toList();
                     } else {
                       items = songs.where((s) {
                         return s.title.toLowerCase().contains(_query) ||
@@ -149,17 +169,24 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           song: song,
                           showDivider: index < items.length - 1,
                           onTap: () {
-                            ref.read(recentSearchesProvider.notifier).addRecent(song.id);
-                            ref.read(audioPlayerProvider.notifier).setQueueAndPlay(items, initialIndex: index);
+                            ref
+                                .read(recentSearchesProvider.notifier)
+                                .addRecent(song.id);
+                            ref
+                                .read(audioPlayerProvider.notifier)
+                                .setQueueAndPlay(items, initialIndex: index);
                           },
                         );
                       },
                     );
                   },
                   loading: () => const Center(
-                    child: CircularProgressIndicator(color: SoraColors.accentPrimary),
+                    child: CircularProgressIndicator(
+                      color: SoraColors.accentPrimary,
+                    ),
                   ),
-                  error: (e, _) => Center(child: Text('$e', style: SoraTheme.artist)),
+                  error: (e, _) =>
+                      Center(child: Text('$e', style: SoraTheme.artist)),
                 ),
               ),
             ],

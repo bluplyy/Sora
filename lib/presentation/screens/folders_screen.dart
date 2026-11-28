@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+
 import '../../core/theme/sora_colors.dart';
 import '../../core/theme/sora_theme.dart';
 import '../../data/models/song_model.dart';
@@ -31,9 +32,7 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
           loading: () => const Center(
             child: CircularProgressIndicator(color: SoraColors.accentPrimary),
           ),
-          error: (e, _) => Center(
-            child: Text('$e', style: SoraTheme.artist),
-          ),
+          error: (e, _) => Center(child: Text('$e', style: SoraTheme.artist)),
         ),
       ),
     );
@@ -64,7 +63,11 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                     onTap: () => setState(() => _selectedFolder = null),
                     child: Row(
                       children: [
-                        const Icon(LucideIcons.chevronLeft, size: 22, color: SoraColors.accentPrimary),
+                        const Icon(
+                          LucideIcons.chevronLeft,
+                          size: 22,
+                          color: SoraColors.accentPrimary,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           _selectedFolder!,
@@ -77,7 +80,9 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
             GestureDetector(
               onTap: () async {
                 await ref.read(librarySongsProvider.notifier).scanLibrary();
-                final picked = await ref.read(librarySongsProvider.notifier).pickLocalFiles();
+                final picked = await ref
+                    .read(librarySongsProvider.notifier)
+                    .pickLocalFiles();
                 if (picked > 0 && context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
@@ -130,7 +135,10 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                     decoration: BoxDecoration(
                       border: !isLast
                           ? const Border(
-                              bottom: BorderSide(color: SoraColors.divider, width: 1),
+                              bottom: BorderSide(
+                                color: SoraColors.divider,
+                                width: 1,
+                              ),
                             )
                           : null,
                     ),
@@ -142,7 +150,10 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                           decoration: BoxDecoration(
                             color: SoraColors.bgPrimary,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: SoraColors.divider, width: 1),
+                            border: Border.all(
+                              color: SoraColors.divider,
+                              width: 1,
+                            ),
                           ),
                           child: const Icon(
                             LucideIcons.folder,
@@ -213,7 +224,9 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
               song: song,
               showDivider: i < visibleSongs.length - 1,
               onTap: () {
-                ref.read(audioPlayerProvider.notifier).setQueueAndPlay(visibleSongs, initialIndex: i);
+                ref
+                    .read(audioPlayerProvider.notifier)
+                    .setQueueAndPlay(visibleSongs, initialIndex: i);
               },
             );
           }),

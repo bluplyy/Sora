@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+
 import '../../core/theme/sora_colors.dart';
 import '../../core/theme/sora_theme.dart';
 import '../../data/models/song_model.dart';
@@ -8,40 +9,67 @@ import '../../logic/audio_player_notifier.dart';
 import '../widgets/artwork_box.dart';
 import '../widgets/track_list_tile.dart';
 import '../widgets/translucent_pill_button.dart';
+import 'recently_added_screen.dart';
+import 'settings_screen.dart';
 
-/// 01 — Library (Home) from pen.dev (zYFHt)
-class LibraryScreen extends ConsumerWidget {
+/// 01 — Library (Home) from pen.dev (zYFHt) & linked 08 — Recently Added (heMgq)
+class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LibraryScreen> createState() => _LibraryScreenState();
+}
+
+class _LibraryScreenState extends ConsumerState<LibraryScreen> {
+  bool _showRecentlyAdded = false;
+
+  @override
+  Widget build(BuildContext context) {
     final libraryAsync = ref.watch(librarySongsProvider);
 
-    return Scaffold(
-      backgroundColor: SoraColors.bgPrimary,
-      body: SafeArea(
-        bottom: false,
-        child: libraryAsync.when(
-          data: (songs) => _buildContent(context, ref, songs),
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: SoraColors.accentPrimary),
-          ),
-          error: (e, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                'Unable to read local audio: $e',
-                textAlign: TextAlign.center,
-                style: SoraTheme.artist,
+    return PopScope(
+      canPop: !_showRecentlyAdded,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _showRecentlyAdded) {
+          setState(() => _showRecentlyAdded = false);
+        }
+      },
+      child: _showRecentlyAdded
+          ? RecentlyAddedScreen(
+              onBack: () => setState(() => _showRecentlyAdded = false),
+            )
+          : Scaffold(
+              backgroundColor: SoraColors.bgPrimary,
+              body: SafeArea(
+                bottom: false,
+                child: libraryAsync.when(
+                  data: (songs) => _buildContent(context, ref, songs),
+                  loading: () => const Center(
+                    child: CircularProgressIndicator(
+                      color: SoraColors.accentPrimary,
+                    ),
+                  ),
+                  error: (e, _) => Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'Unable to read local audio: $e',
+                        textAlign: TextAlign.center,
+                        style: SoraTheme.artist,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      ),
     );
   }
 
-  Widget _buildContent(BuildContext context, WidgetRef ref, List<SoraSong> songs) {
+  Widget _buildContent(
+    BuildContext context,
+    WidgetRef ref,
+    List<SoraSong> songs,
+  ) {
     final screenWidth = MediaQuery.of(context).size.width;
     final cardSize = (screenWidth * 0.356).clamp(132.0, 180.0);
 
@@ -51,7 +79,37 @@ class LibraryScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Library', style: SoraTheme.screenTitle),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                const Text('Library', style: SoraTheme.screenTitle),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const SettingsScreen(),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: SoraColors.surfaceCard,
+                      borderRadius: BorderRadius.circular(17),
+                      border: Border.all(color: SoraColors.divider, width: 1),
+                    ),
+                    child: const Icon(
+                      LucideIcons.settings,
+                      size: 17,
+                      color: SoraColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const Spacer(),
             Container(
               width: double.infinity,
@@ -83,11 +141,14 @@ class LibraryScreen extends ConsumerWidget {
                   TranslucentPillButton(
                     icon: LucideIcons.folderPlus,
                     label: 'Select Local Audio Files',
-                    onTap: () => ref.read(librarySongsProvider.notifier).pickLocalFiles(),
+                    onTap: () => ref
+                        .read(librarySongsProvider.notifier)
+                        .pickLocalFiles(),
                   ),
                   const SizedBox(height: 10),
                   GestureDetector(
-                    onTap: () => ref.read(librarySongsProvider.notifier).scanLibrary(),
+                    onTap: () =>
+                        ref.read(librarySongsProvider.notifier).scanLibrary(),
                     child: const Padding(
                       padding: EdgeInsets.symmetric(vertical: 6),
                       child: Text(
@@ -121,7 +182,12 @@ class LibraryScreen extends ConsumerWidget {
           children: [
             const Text('Library', style: SoraTheme.screenTitle),
             GestureDetector(
-              onTap: () => ref.read(librarySongsProvider.notifier).pickLocalFiles(),
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                );
+              },
               child: Container(
                 width: 34,
                 height: 34,
@@ -131,7 +197,7 @@ class LibraryScreen extends ConsumerWidget {
                   border: Border.all(color: SoraColors.divider, width: 1),
                 ),
                 child: const Icon(
-                  LucideIcons.plus,
+                  LucideIcons.settings,
                   size: 17,
                   color: SoraColors.textPrimary,
                 ),
@@ -148,15 +214,17 @@ class LibraryScreen extends ConsumerWidget {
           children: [
             const Text('Recently Added', style: SoraTheme.sectionHeader),
             GestureDetector(
-              onTap: () {
-                ref.read(audioPlayerProvider.notifier).setQueueAndPlay(songs, initialIndex: 0);
-              },
-              child: const Text(
-                'See All',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: SoraColors.accentPrimary,
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _showRecentlyAdded = true),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                child: Text(
+                  'See All',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: SoraColors.accentPrimary,
+                  ),
                 ),
               ),
             ),
@@ -176,7 +244,9 @@ class LibraryScreen extends ConsumerWidget {
               final song = recentSongs[index];
               return GestureDetector(
                 onTap: () {
-                  ref.read(audioPlayerProvider.notifier).setQueueAndPlay(songs, initialIndex: index);
+                  ref
+                      .read(audioPlayerProvider.notifier)
+                      .setQueueAndPlay(songs, initialIndex: index);
                 },
                 child: SizedBox(
                   width: cardSize,
@@ -232,11 +302,17 @@ class LibraryScreen extends ConsumerWidget {
                 if (!ref.read(audioPlayerProvider).isShuffle) {
                   ref.read(audioPlayerProvider.notifier).toggleShuffle();
                 }
-                ref.read(audioPlayerProvider.notifier).setQueueAndPlay(songs, initialIndex: 0);
+                ref
+                    .read(audioPlayerProvider.notifier)
+                    .setQueueAndPlay(songs, initialIndex: 0);
               },
               child: const Row(
                 children: [
-                  Icon(LucideIcons.shuffle, size: 13, color: SoraColors.accentPrimary),
+                  Icon(
+                    LucideIcons.shuffle,
+                    size: 13,
+                    color: SoraColors.accentPrimary,
+                  ),
                   SizedBox(width: 5),
                   Text(
                     'Shuffle',
@@ -261,7 +337,9 @@ class LibraryScreen extends ConsumerWidget {
             song: song,
             showDivider: i < songs.length - 1,
             onTap: () {
-              ref.read(audioPlayerProvider.notifier).setQueueAndPlay(songs, initialIndex: i);
+              ref
+                  .read(audioPlayerProvider.notifier)
+                  .setQueueAndPlay(songs, initialIndex: i);
             },
           );
         }),

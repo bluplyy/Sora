@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../core/theme/sora_colors.dart';
 import '../widgets/bottom_nav_bar.dart';
 import '../widgets/mini_player_widget.dart';
@@ -33,10 +34,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       backgroundColor: SoraColors.bgPrimary,
       body: Stack(
         children: [
-          IndexedStack(
-            index: _currentIndex,
-            children: _screens,
-          ),
+          IndexedStack(index: _currentIndex, children: _screens),
 
           // Responsive Bottom Overlay Dock (gradient fade + Floating Mini-Player + Bottom Nav Bar)
           Positioned(
@@ -44,12 +42,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             right: 0,
             bottom: 0,
             child: Container(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                24,
-                16,
-                16 + bottomInset,
-              ),
+              padding: EdgeInsets.fromLTRB(16, 24, 16, 16 + bottomInset),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,

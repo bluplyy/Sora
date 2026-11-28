@@ -7,41 +7,45 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import '../data/models/song_model.dart';
 
-/// Bridges just_audio with Android/iOS MediaSession, Notification Shade,
+/// Bridges active AudioPlayer with Android/iOS MediaSession, Notification Shade,
 /// Lockscreen, Dynamic Island / Live Capsule, and Sora Home Screen Widget.
 class SoraAudioHandler extends BaseAudioHandler with SeekHandler {
-  final AudioPlayer player = AudioPlayer();
+  AudioPlayer _activePlayer = AudioPlayer();
   static const MethodChannel _widgetChannel = MethodChannel('com.sora.player/widget');
 
   VoidCallback? onNextRequested;
   VoidCallback? onPreviousRequested;
+  VoidCallback? onTogglePlayPauseRequested;
+  ValueChanged<Duration>? onSeekRequested;
 
   SoraSong? _currentSong;
 
+  AudioPlayer get activePlayer => _activePlayer;
+
   SoraAudioHandler() {
-    _init();
+    _initSession();
   }
 
-  Future<void> _init() async {
+  Future<void> _initSession() async {
     try {
       final session = await AudioSession.instance;
       await session.configure(const AudioSessionConfiguration.music());
     } catch (e) {
       debugPrint('AudioSession configure error: $e');
     }
-
-    player.playbackEventStream.listen(_broadcastPlaybackState);
-    player.playerStateStream.listen((state) {
-      _broadcastPlaybackState(player.playbackEvent);
-      _syncHomeWidget();
-      if (state.processingState == ProcessingState.completed) {
-        onNextRequested?.call();
-      }
-    });
   }
 
-  void _broadcastPlaybackState(PlaybackEvent event) {
-    final playing = player.playing;
+  void bindPlayer(AudioPlayer player) {
+    _activePlayer = player;
+  }
+
+  void broadcastState({
+    required bool playing,
+    required ProcessingState processingState,
+    required Duration position,
+    required Duration bufferedPosition,
+    required double speed,
+  }) {
     playbackState.add(
       playbackState.value.copyWith(
         controls: [
@@ -61,13 +65,14 @@ class SoraAudioHandler extends BaseAudioHandler with SeekHandler {
           ProcessingState.buffering: AudioProcessingState.buffering,
           ProcessingState.ready: AudioProcessingState.ready,
           ProcessingState.completed: AudioProcessingState.completed,
-        }[player.processingState]!,
+        }[processingState]!,
         playing: playing,
-        updatePosition: player.position,
-        bufferedPosition: player.bufferedPosition,
-        speed: player.speed,
+        updatePosition: position,
+        bufferedPosition: bufferedPosition,
+        speed: speed,
       ),
     );
+    _syncHomeWidget(playing: playing);
   }
 
   Future<void> updateNowPlayingMetadata(SoraSong song, {Uint8List? artworkBytes}) async {
@@ -95,39 +100,39 @@ class SoraAudioHandler extends BaseAudioHandler with SeekHandler {
         album: song.album,
         duration: song.durationMs > 0
             ? Duration(milliseconds: song.durationMs)
-            : player.duration,
+            : _activePlayer.duration,
         artUri: artUri,
       ),
     );
 
-    await _syncHomeWidget();
+    await _syncHomeWidget(playing: _activePlayer.playing);
   }
 
-  Future<void> _syncHomeWidget() async {
+  Future<void> _syncHomeWidget({required bool playing}) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     final song = _currentSong;
     try {
       await _widgetChannel.invokeMethod('updateWidget', {
         'title': song?.title ?? 'Sora',
         'artist': song?.artist ?? 'Tap to play local music',
-        'isPlaying': player.playing,
+        'isPlaying': playing,
       });
     } catch (_) {}
   }
 
   @override
   Future<void> play() async {
-    await player.play();
+    onTogglePlayPauseRequested?.call();
   }
 
   @override
   Future<void> pause() async {
-    await player.pause();
+    onTogglePlayPauseRequested?.call();
   }
 
   @override
   Future<void> seek(Duration position) async {
-    await player.seek(position);
+    onSeekRequested?.call(position);
   }
 
   @override
@@ -142,8 +147,8 @@ class SoraAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> stop() async {
-    await player.stop();
-    await _syncHomeWidget();
+    await _activePlayer.stop();
+    await _syncHomeWidget(playing: false);
     await super.stop();
   }
 }

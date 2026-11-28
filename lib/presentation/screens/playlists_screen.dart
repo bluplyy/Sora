@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+
 import '../../core/theme/sora_colors.dart';
 import '../../core/theme/sora_theme.dart';
 import '../../data/models/song_model.dart';
@@ -135,7 +136,10 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                     decoration: BoxDecoration(
                       border: !isLast
                           ? const Border(
-                              bottom: BorderSide(color: SoraColors.divider, width: 1),
+                              bottom: BorderSide(
+                                color: SoraColors.divider,
+                                width: 1,
+                              ),
                             )
                           : null,
                     ),
@@ -207,16 +211,13 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
       );
     }
 
-    return Container(
-      width: 48,
-      height: 48,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: SoraColors.bgPrimary,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: SoraColors.glassBorder, width: 1),
-      ),
-      child: Column(
+      child: SizedBox(
+        width: 48,
+        height: 48,
+        child: Column(
         children: [
           Expanded(
             child: Row(
@@ -236,6 +237,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 
@@ -260,7 +262,11 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
               onTap: () => setState(() => _selectedPlaylistId = null),
               child: const Row(
                 children: [
-                  Icon(LucideIcons.chevronLeft, size: 20, color: SoraColors.accentPrimary),
+                  Icon(
+                    LucideIcons.chevronLeft,
+                    size: 20,
+                    color: SoraColors.accentPrimary,
+                  ),
                   SizedBox(width: 4),
                   Text(
                     'Playlists',
@@ -279,7 +285,11 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                 onTap: () => _confirmDeletePlaylist(context, playlist),
                 child: const Padding(
                   padding: EdgeInsets.all(6),
-                  child: Icon(LucideIcons.trash2, size: 18, color: SoraColors.textSecondary),
+                  child: Icon(
+                    LucideIcons.trash2,
+                    size: 18,
+                    color: SoraColors.textSecondary,
+                  ),
                 ),
               ),
           ],
@@ -291,15 +301,13 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
         Center(
           child: Builder(
             builder: (context) {
-              final collageSize =
-                  (MediaQuery.of(context).size.width * 0.51).clamp(170.0, 230.0);
+              final collageSize = (MediaQuery.of(context).size.width * 0.51)
+                  .clamp(170.0, 230.0);
               return Container(
                 width: collageSize,
                 height: collageSize,
                 decoration: BoxDecoration(
-                  color: SoraColors.surfaceCard,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: SoraColors.glassBorder, width: 1),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x80000000),
@@ -310,6 +318,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(16),
+                  clipBehavior: Clip.antiAlias,
                   child: Column(
                     children: [
                       Expanded(
@@ -419,8 +428,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
               showDivider: i < playlistSongs.length - 1,
               onRemoveFromPlaylist: playlist.songIds.contains(song.id)
                   ? () => ref
-                      .read(playlistsProvider.notifier)
-                      .removeSongFromPlaylist(playlist.id, song.id)
+                        .read(playlistsProvider.notifier)
+                        .removeSongFromPlaylist(playlist.id, song.id)
                   : null,
               onTap: () {
                 ref
@@ -445,7 +454,10 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
     );
   }
 
-  List<SoraSong> _effectiveSongs(SoraPlaylist playlist, List<SoraSong> allSongs) {
+  List<SoraSong> _effectiveSongs(
+    SoraPlaylist playlist,
+    List<SoraSong> allSongs,
+  ) {
     if (playlist.songIds.isEmpty && playlist.id == 'favorites') {
       return allSongs;
     }
@@ -466,7 +478,10 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: SoraColors.surfaceCard,
-        title: const Text('Delete Playlist', style: TextStyle(color: SoraColors.textPrimary)),
+        title: const Text(
+          'Delete Playlist',
+          style: TextStyle(color: SoraColors.textPrimary),
+        ),
         content: Text(
           'Are you sure you want to delete "${playlist.name}"?',
           style: const TextStyle(color: SoraColors.textSecondary),
@@ -474,7 +489,10 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: SoraColors.textSecondary)),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: SoraColors.textSecondary),
+            ),
           ),
           TextButton(
             onPressed: () {
@@ -482,7 +500,10 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
               ref.read(playlistsProvider.notifier).deletePlaylist(playlist.id);
               setState(() => _selectedPlaylistId = null);
             },
-            child: const Text('Delete', style: TextStyle(color: SoraColors.accentPrimary)),
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: SoraColors.accentPrimary),
+            ),
           ),
         ],
       ),
@@ -495,7 +516,10 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: SoraColors.surfaceCard,
-        title: const Text('New Playlist', style: TextStyle(color: SoraColors.textPrimary)),
+        title: const Text(
+          'New Playlist',
+          style: TextStyle(color: SoraColors.textPrimary),
+        ),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -503,21 +527,33 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
           decoration: const InputDecoration(
             hintText: 'Playlist name',
             hintStyle: TextStyle(color: SoraColors.textMuted),
-            enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: SoraColors.divider)),
-            focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: SoraColors.accentPrimary)),
+            enabledBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: SoraColors.divider),
+            ),
+            focusedBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: SoraColors.accentPrimary),
+            ),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: SoraColors.textSecondary)),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: SoraColors.textSecondary),
+            ),
           ),
           TextButton(
             onPressed: () {
-              ref.read(playlistsProvider.notifier).createPlaylist(controller.text);
+              ref
+                  .read(playlistsProvider.notifier)
+                  .createPlaylist(controller.text);
               Navigator.pop(ctx);
             },
-            child: const Text('Create', style: TextStyle(color: SoraColors.accentPrimary)),
+            child: const Text(
+              'Create',
+              style: TextStyle(color: SoraColors.accentPrimary),
+            ),
           ),
         ],
       ),

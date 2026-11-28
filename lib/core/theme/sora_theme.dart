@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import 'sora_colors.dart';
 
 /// Typography Scale from pen.dev — 00 Sora Design System (SF Pro Display)

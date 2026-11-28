@@ -1,16 +1,22 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+
 import '../../core/theme/sora_colors.dart';
 import '../../core/theme/sora_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/song_model.dart';
 import '../../logic/audio_player_notifier.dart';
+import '../../logic/audio_settings_notifier.dart';
 import '../widgets/artwork_box.dart';
+import '../widgets/track_options_sheet.dart';
+import 'queue_screen.dart';
+import 'settings_screen.dart';
 
 /// 02 — Now Playing from pen.dev (qWGN8)
 /// - Hero Album Artwork card (cornerRadius 20, glass-border)
@@ -45,14 +51,15 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   @override
   void initState() {
     super.initState();
-    _snapController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 240),
-    )..addListener(() {
-        if (_snapAnimation != null) {
-          setState(() => _dragOffsetY = _snapAnimation!.value);
-        }
-      });
+    _snapController =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 240),
+        )..addListener(() {
+          if (_snapAnimation != null) {
+            setState(() => _dragOffsetY = _snapAnimation!.value);
+          }
+        });
 
     _meshController = AnimationController(
       vsync: this,
@@ -170,6 +177,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   @override
   Widget build(BuildContext context) {
     final playerState = ref.watch(audioPlayerProvider);
+    final settings = ref.watch(audioSettingsProvider);
     final song = playerState.currentSong;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -210,7 +218,11 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
         : (song.durationMs > 0 ? song.durationMs.toDouble() : 1.0);
     final progress = (currentMs / maxMs).clamp(0.0, 1.0);
     final remainingMs = (maxMs - currentMs).clamp(0.0, maxMs);
-    final bottomDeepColor = Color.lerp(_meshColors.first, const Color(0xFF0A0A0C), 0.7)!;
+    final bottomDeepColor = Color.lerp(
+      _meshColors.first,
+      const Color(0xFF0A0A0C),
+      0.7,
+    )!;
     final dragRatio = (_dragOffsetY / screenSize.height).clamp(0.0, 1.0);
     final sheetContentOpacity = (1.0 - dragRatio * 1.4).clamp(0.15, 1.0);
 
@@ -275,10 +287,12 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                   SafeArea(
                     child: LayoutBuilder(
                       builder: (context, constraints) {
-                        final artSize = math.min(
-                          constraints.maxWidth - 54,
-                          constraints.maxHeight * 0.38,
-                        ).clamp(140.0, 360.0);
+                        final artSize = math
+                            .min(
+                              constraints.maxWidth - 48,
+                              constraints.maxHeight * 0.39,
+                            )
+                            .clamp(140.0, 360.0);
 
                         final bodyContent = Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -288,14 +302,22 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                               // Dismiss grabber pill at top center
                               Center(
                                 child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
                                   onTap: () => Navigator.of(context).pop(),
-                                  child: Container(
-                                    margin: const EdgeInsets.only(top: 10),
-                                    width: 40,
-                                    height: 4.5,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.42),
-                                      borderRadius: BorderRadius.circular(3),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 24,
+                                      vertical: 8,
+                                    ),
+                                    child: Container(
+                                      width: 40,
+                                      height: 4.5,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.42,
+                                        ),
+                                        borderRadius: BorderRadius.circular(3),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -314,39 +336,50 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                     height: artSize,
                                     child: Hero(
                                       tag: 'sora_now_playing_artwork',
-                                      createRectTween: (begin, end) => RectTween(begin: begin, end: end),
-                                      flightShuttleBuilder: (
-                                        flightContext,
-                                        animation,
-                                        flightDirection,
-                                        fromHeroContext,
-                                        toHeroContext,
-                                      ) {
-                                        final shuttleArtwork = ArtworkBox(
-                                          song: song,
-                                          borderRadius: 0,
-                                          showBorder: false,
-                                          iconSize: 40,
-                                          isPlaying: false,
-                                        );
-                                        return AnimatedBuilder(
-                                          animation: animation,
-                                          child: shuttleArtwork,
-                                          builder: (_, child) {
-                                            final radius = ui.lerpDouble(8, 20, animation.value) ?? 16;
-                                            return ClipRRect(
-                                              borderRadius: BorderRadius.circular(radius),
-                                              child: child,
+                                      createRectTween: (begin, end) =>
+                                          RectTween(begin: begin, end: end),
+                                      flightShuttleBuilder:
+                                          (
+                                            flightContext,
+                                            animation,
+                                            flightDirection,
+                                            fromHeroContext,
+                                            toHeroContext,
+                                          ) {
+                                            final shuttleArtwork = ArtworkBox(
+                                              song: song,
+                                              borderRadius: 0,
+                                              showBorder: false,
+                                              iconSize: 40,
+                                              isPlaying: false,
+                                            );
+                                            return AnimatedBuilder(
+                                              animation: animation,
+                                              child: shuttleArtwork,
+                                              builder: (_, child) {
+                                                final radius =
+                                                    ui.lerpDouble(
+                                                      8,
+                                                      20,
+                                                      animation.value,
+                                                    ) ??
+                                                    16;
+                                                return ClipRRect(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        radius,
+                                                      ),
+                                                  child: child,
+                                                );
+                                              },
                                             );
                                           },
-                                        );
-                                      },
                                       child: ArtworkBox(
                                         song: song,
                                         width: artSize,
                                         height: artSize,
                                         borderRadius: 20,
-                                        showBorder: true,
+                                        showBorder: false,
                                         iconSize: 64,
                                         isPlaying: false,
                                       ),
@@ -363,28 +396,83 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    // Track Info (left-aligned: Title 22px Bold, Artist 16px)
-                                    Text(
-                                      song.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: -0.3,
-                                        color: SoraColors.textPrimary,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      song.artist,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w400,
-                                        color: Colors.white.withValues(alpha: 0.68),
-                                      ),
+                                    // Track Info & Queue Icon (DFOZ5 / gJqSL in pen.dev)
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      children: [
+                                        Expanded(
+                                          child: GestureDetector(
+                                            behavior: HitTestBehavior.opaque,
+                                            onLongPress: () =>
+                                                showTrackOptionsSheet(
+                                              context,
+                                              ref,
+                                              song,
+                                            ),
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  song.title,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontSize: 22,
+                                                    fontWeight: FontWeight.w700,
+                                                    letterSpacing: -0.3,
+                                                    color:
+                                                        SoraColors.textPrimary,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  song.artist,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 16,
+                                                    fontWeight: FontWeight.w400,
+                                                    color: Colors.white
+                                                        .withValues(
+                                                          alpha: 0.68,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap: () {
+                                            Navigator.of(context).push(
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    const QueueScreen(),
+                                              ),
+                                            );
+                                          },
+                                          child: Padding(
+                                            padding: const EdgeInsets.only(
+                                              left: 6,
+                                              top: 6,
+                                              bottom: 2,
+                                            ),
+                                            child: Icon(
+                                              LucideIcons.listEnd,
+                                              size: 22,
+                                              color: Colors.white.withValues(
+                                                alpha: 0.68,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
 
                                     const SizedBox(height: 16),
@@ -395,18 +483,38 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                         Builder(
                                           builder: (barContext) {
                                             void seekAt(double dx) {
-                                              final box = barContext.findRenderObject() as RenderBox?;
-                                              if (box == null || box.size.width <= 0) return;
-                                              final ratio = (dx / box.size.width).clamp(0.0, 1.0);
-                                              ref.read(audioPlayerProvider.notifier).seek(
-                                                Duration(milliseconds: (ratio * maxMs).toInt()),
-                                              );
+                                              final box =
+                                                  barContext.findRenderObject()
+                                                      as RenderBox?;
+                                              if (box == null ||
+                                                  box.size.width <= 0) {
+                                                return;
+                                              }
+                                              final ratio =
+                                                  (dx / box.size.width).clamp(
+                                                    0.0,
+                                                    1.0,
+                                                  );
+                                              ref
+                                                  .read(
+                                                    audioPlayerProvider
+                                                        .notifier,
+                                                  )
+                                                  .seek(
+                                                    Duration(
+                                                      milliseconds:
+                                                          (ratio * maxMs)
+                                                              .toInt(),
+                                                    ),
+                                                  );
                                             }
 
                                             return GestureDetector(
                                               behavior: HitTestBehavior.opaque,
-                                              onTapDown: (d) => seekAt(d.localPosition.dx),
-                                              onHorizontalDragUpdate: (d) => seekAt(d.localPosition.dx),
+                                              onTapDown: (d) =>
+                                                  seekAt(d.localPosition.dx),
+                                              onHorizontalDragUpdate: (d) =>
+                                                  seekAt(d.localPosition.dx),
                                               child: Container(
                                                 height: 20,
                                                 alignment: Alignment.center,
@@ -414,16 +522,29 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                                   height: 5,
                                                   width: double.infinity,
                                                   decoration: BoxDecoration(
-                                                    color: Colors.white.withValues(alpha: 0.18),
-                                                    borderRadius: BorderRadius.circular(3),
+                                                    color: Colors.white
+                                                        .withValues(
+                                                          alpha: 0.18,
+                                                        ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          3,
+                                                        ),
                                                   ),
                                                   child: FractionallySizedBox(
-                                                    alignment: Alignment.centerLeft,
+                                                    alignment:
+                                                        Alignment.centerLeft,
                                                     widthFactor: progress,
                                                     child: Container(
                                                       decoration: BoxDecoration(
-                                                        color: Colors.white.withValues(alpha: 0.8),
-                                                        borderRadius: BorderRadius.circular(3),
+                                                        color: Colors.white
+                                                            .withValues(
+                                                              alpha: 0.8,
+                                                            ),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              3,
+                                                            ),
                                                       ),
                                                     ),
                                                   ),
@@ -434,18 +555,25 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                         ),
                                         const SizedBox(height: 4),
                                         Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
                                           children: [
                                             Text(
-                                              formatDuration(playerState.position),
+                                              formatDuration(
+                                                playerState.position,
+                                              ),
                                               style: SoraTheme.caption.copyWith(
-                                                color: Colors.white.withValues(alpha: 0.65),
+                                                color: Colors.white.withValues(
+                                                  alpha: 0.65,
+                                                ),
                                               ),
                                             ),
                                             Text(
                                               '-${formatMilliseconds(remainingMs.toInt())}',
                                               style: SoraTheme.caption.copyWith(
-                                                color: Colors.white.withValues(alpha: 0.65),
+                                                color: Colors.white.withValues(
+                                                  alpha: 0.65,
+                                                ),
                                               ),
                                             ),
                                           ],
@@ -458,13 +586,21 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                     // Centered 3 Main Playback Controls (+40% size)
                                     Center(
                                       child: ConstrainedBox(
-                                        constraints: const BoxConstraints(maxWidth: 310),
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 310,
+                                        ),
                                         child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
                                           children: [
                                             GestureDetector(
                                               behavior: HitTestBehavior.opaque,
-                                              onTap: () => ref.read(audioPlayerProvider.notifier).previous(),
+                                              onTap: () => ref
+                                                  .read(
+                                                    audioPlayerProvider
+                                                        .notifier,
+                                                  )
+                                                  .previous(),
                                               child: const Padding(
                                                 padding: EdgeInsets.all(6),
                                                 child: Icon(
@@ -476,13 +612,21 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                             ),
                                             GestureDetector(
                                               behavior: HitTestBehavior.opaque,
-                                              onTap: () => ref.read(audioPlayerProvider.notifier).togglePlayPause(),
+                                              onTap: () => ref
+                                                  .read(
+                                                    audioPlayerProvider
+                                                        .notifier,
+                                                  )
+                                                  .togglePlayPause(),
                                               child: Padding(
-                                                padding: const EdgeInsets.all(6),
+                                                padding: const EdgeInsets.all(
+                                                  6,
+                                                ),
                                                 child: Icon(
                                                   playerState.isPlaying
                                                       ? Icons.pause_rounded
-                                                      : Icons.play_arrow_rounded,
+                                                      : Icons
+                                                            .play_arrow_rounded,
                                                   size: 81,
                                                   color: Colors.white,
                                                 ),
@@ -490,7 +634,12 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                             ),
                                             GestureDetector(
                                               behavior: HitTestBehavior.opaque,
-                                              onTap: () => ref.read(audioPlayerProvider.notifier).next(),
+                                              onTap: () => ref
+                                                  .read(
+                                                    audioPlayerProvider
+                                                        .notifier,
+                                                  )
+                                                  .next(),
                                               child: const Padding(
                                                 padding: EdgeInsets.all(6),
                                                 child: Icon(
@@ -507,39 +656,110 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
 
                                     const SizedBox(height: 24),
 
-                                    // Centered Shuffle & Repeat Row below controls (s4zVi in pen.dev)
+                                    // Centered Shuffle, Crossfade & Repeat Row below controls (s4zVi in pen.dev)
                                     Center(
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           GestureDetector(
                                             behavior: HitTestBehavior.opaque,
-                                            onTap: () => ref.read(audioPlayerProvider.notifier).toggleShuffle(),
+                                            onTap: () => ref
+                                                .read(
+                                                  audioPlayerProvider.notifier,
+                                                )
+                                                .toggleShuffle(),
                                             child: Padding(
-                                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 16,
+                                                    vertical: 8,
+                                                  ),
                                               child: Icon(
                                                 LucideIcons.shuffle,
                                                 size: 20,
                                                 color: playerState.isShuffle
                                                     ? SoraColors.accentPrimary
-                                                    : Colors.white.withValues(alpha: 0.65),
+                                                    : Colors.white.withValues(
+                                                        alpha: 0.65,
+                                                      ),
                                               ),
                                             ),
                                           ),
-                                          const SizedBox(width: 48),
+                                          const SizedBox(width: 36),
                                           GestureDetector(
                                             behavior: HitTestBehavior.opaque,
-                                            onTap: () => ref.read(audioPlayerProvider.notifier).cycleLoopMode(),
+                                            onTap: () {
+                                              final next =
+                                                  !settings.crossfadeEnabled;
+                                              ref
+                                                  .read(
+                                                    audioSettingsProvider
+                                                        .notifier,
+                                                  )
+                                                  .setCrossfadeEnabled(next);
+                                              if (next &&
+                                                  settings.crossfadeSeconds ==
+                                                      0) {
+                                                ref
+                                                    .read(
+                                                      audioSettingsProvider
+                                                          .notifier,
+                                                    )
+                                                    .setCrossfadeSeconds(5);
+                                              }
+                                            },
+                                            onLongPress: () {
+                                              Navigator.of(context).push(
+                                                MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      const SettingsScreen(),
+                                                ),
+                                              );
+                                            },
                                             child: Padding(
-                                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 16,
+                                                    vertical: 8,
+                                                  ),
                                               child: Icon(
-                                                playerState.loopMode == LoopMode.one
+                                                LucideIcons.audioWaveform,
+                                                size: 20,
+                                                color: settings.crossfadeEnabled
+                                                    ? SoraColors.accentPrimary
+                                                    : Colors.white.withValues(
+                                                        alpha: 0.65,
+                                                      ),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 36),
+                                          GestureDetector(
+                                            behavior: HitTestBehavior.opaque,
+                                            onTap: () => ref
+                                                .read(
+                                                  audioPlayerProvider.notifier,
+                                                )
+                                                .cycleLoopMode(),
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 16,
+                                                    vertical: 8,
+                                                  ),
+                                              child: Icon(
+                                                playerState.loopMode ==
+                                                        LoopMode.one
                                                     ? LucideIcons.repeat1
                                                     : LucideIcons.repeat,
                                                 size: 20,
-                                                color: playerState.loopMode != LoopMode.off
+                                                color:
+                                                    playerState.loopMode !=
+                                                        LoopMode.off
                                                     ? SoraColors.accentPrimary
-                                                    : Colors.white.withValues(alpha: 0.65),
+                                                    : Colors.white.withValues(
+                                                        alpha: 0.65,
+                                                      ),
                                               ),
                                             ),
                                           ),
@@ -577,10 +797,7 @@ class _MeshGradientPainter extends CustomPainter {
   final double t;
   final List<Color> colors;
 
-  const _MeshGradientPainter({
-    required this.t,
-    required this.colors,
-  });
+  const _MeshGradientPainter({required this.t, required this.colors});
 
   @override
   void paint(Canvas canvas, Size size) {
