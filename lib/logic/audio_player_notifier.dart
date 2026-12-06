@@ -1,13 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../data/models/song_model.dart';
 import '../data/repositories/audio_query_repository.dart';
-import 'audio_settings_notifier.dart';
 import 'sora_audio_handler.dart';
 
 class AudioPlayerState {
@@ -63,14 +65,10 @@ class AudioPlayerState {
 class AudioPlayerNotifier extends StateNotifier<AudioPlayerState> {
   final SoraAudioHandler? _handler;
   late final AudioQueryRepository? _repo;
-  late final Ref? _ref;
+  final math.Random _random = math.Random();
 
-  late AudioPlayer _activePlayer;
-  late AudioPlayer _standbyPlayer;
-  Timer? _crossfadeTimer;
-  bool _isCrossfading = false;
-  bool _hasGaplessPlaylist = false;
-
+  late final AudioPlayer _activePlayer;
+  List<SoraSong> _originalQueue = const [];
   final List<StreamSubscription<dynamic>> _subs = [];
 
   AudioPlayerNotifier({
@@ -80,9 +78,7 @@ class AudioPlayerNotifier extends StateNotifier<AudioPlayerState> {
   })  : _handler = handler,
         super(const AudioPlayerState()) {
     _repo = repo;
-    _ref = ref;
     _activePlayer = handler?.activePlayer ?? AudioPlayer();
-    _standbyPlayer = AudioPlayer();
     if (handler != null) {
       handler.onNextRequested = next;
       handler.onPreviousRequested = previous;
@@ -91,9 +87,6 @@ class AudioPlayerNotifier extends StateNotifier<AudioPlayerState> {
     }
     _attachPlayerListeners(_activePlayer);
   }
-
-  AudioSettingsState get _settings =>
-      _ref?.read(audioSettingsProvider) ?? const AudioSettingsState();
 
   void _attachPlayerListeners(AudioPlayer player) {
     for (final s in _subs) {
@@ -113,8 +106,7 @@ class AudioPlayerNotifier extends StateNotifier<AudioPlayerState> {
           speed: player.speed,
         );
 
-        if (playerState.processingState == ProcessingState.completed &&
-            !_isCrossfading) {
+        if (playerState.processingState == ProcessingState.completed) {
           if (state.loopMode == LoopMode.one) {
             player.seek(Duration.zero);
             player.play();
@@ -129,7 +121,6 @@ class AudioPlayerNotifier extends StateNotifier<AudioPlayerState> {
       player.positionStream.listen((pos) {
         if (!mounted) return;
         state = state.copyWith(position: pos);
-        _checkCrossfadeTrigger(pos, player.duration);
       }),
     );
 
@@ -141,112 +132,80 @@ class AudioPlayerNotifier extends StateNotifier<AudioPlayerState> {
         }
       }),
     );
-
-    // Sync currentIndex automatically when gapless playlist advances naturally
-    _subs.add(
-      player.currentIndexStream.listen((idx) {
-        if (!mounted || idx == null) return;
-        if (_settings.gaplessPlayback &&
-            !_settings.crossfadeEnabled &&
-            idx >= 0 &&
-            idx < state.queue.length &&
-            idx != state.currentIndex) {
-          state = state.copyWith(currentIndex: idx);
-          _syncMetadata(state.queue[idx]);
-        }
-      }),
-    );
   }
 
-  AudioSource? _sourceForSong(SoraSong song) {
-    if (!kIsWeb && song.data != null && song.data!.isNotEmpty) {
-      return AudioSource.file(song.data!);
-    }
-    if (song.uri != null && song.uri!.isNotEmpty) {
-      return AudioSource.uri(Uri.parse(song.uri!));
-    }
-    return null;
+  /// Shuffles the full list with Fisher-Yates and starts from the randomized first song.
+  Future<void> shuffleAndPlay(List<SoraSong> songs) async {
+    if (songs.isEmpty) return;
+    _originalQueue = List<SoraSong>.from(songs);
+    final shuffled = List<SoraSong>.from(songs)..shuffle(_random);
+    state = state.copyWith(
+      isShuffle: true,
+      queue: shuffled,
+      currentIndex: 0,
+      position: Duration.zero,
+    );
+    await loadAndPlaySong(shuffled[0]);
   }
 
   Future<void> setQueueAndPlay(List<SoraSong> songs, {int initialIndex = 0}) async {
     if (songs.isEmpty) return;
-    _cancelCrossfade();
     final safeIdx = initialIndex.clamp(0, songs.length - 1);
-    state = state.copyWith(queue: List<SoraSong>.from(songs), currentIndex: safeIdx);
+    _originalQueue = List<SoraSong>.from(songs);
 
-    if (_settings.gaplessPlayback && !_settings.crossfadeEnabled) {
-      final sources = <AudioSource>[];
-      for (final s in songs) {
-        final src = _sourceForSong(s);
-        if (src != null) sources.add(src);
-      }
-      if (sources.length == songs.length && sources.isNotEmpty) {
-        try {
-          await _activePlayer.setVolume(1.0);
-          await _activePlayer.setAudioSources(sources, initialIndex: safeIdx);
-          _hasGaplessPlaylist = true;
-          await _syncMetadata(songs[safeIdx]);
-          await _activePlayer.play();
-          return;
-        } catch (e) {
-          _hasGaplessPlaylist = false;
-          debugPrint('Gapless setAudioSources fallback: $e');
-        }
-      }
+    if (state.isShuffle) {
+      final selected = songs[safeIdx];
+      final rest = <SoraSong>[
+        ...songs.sublist(0, safeIdx),
+        ...songs.sublist(safeIdx + 1),
+      ]..shuffle(_random);
+      final shuffledQueue = [selected, ...rest];
+      state = state.copyWith(
+        queue: shuffledQueue,
+        currentIndex: 0,
+        position: Duration.zero,
+      );
+      await loadAndPlaySong(selected);
+      return;
     }
 
-    _hasGaplessPlaylist = false;
-    await playSong(songs[safeIdx]);
+    final orderedQueue = List<SoraSong>.from(songs);
+    state = state.copyWith(
+      queue: orderedQueue,
+      currentIndex: safeIdx,
+      position: Duration.zero,
+    );
+    await loadAndPlaySong(orderedQueue[safeIdx]);
   }
 
   Future<void> playAtQueueIndex(int index) async {
     if (index < 0 || index >= state.queue.length) return;
-    _cancelCrossfade();
     final song = state.queue[index];
     state = state.copyWith(currentIndex: index, position: Duration.zero);
-
-    if (_hasGaplessPlaylist &&
-        _settings.gaplessPlayback &&
-        !_settings.crossfadeEnabled) {
-      try {
-        await _activePlayer.setVolume(1.0);
-        await _activePlayer.seek(Duration.zero, index: index);
-        await _syncMetadata(song);
-        await _activePlayer.play();
-        return;
-      } catch (e) {
-        debugPrint('Gapless seek fallback: $e');
-      }
-    }
-
-    _hasGaplessPlaylist = false;
-    try {
-      await _activePlayer.setVolume(1.0);
-      if (!kIsWeb && song.data != null && song.data!.isNotEmpty) {
-        await _activePlayer.setFilePath(song.data!);
-      } else if (song.uri != null && song.uri!.isNotEmpty) {
-        await _activePlayer.setUrl(song.uri!);
-      } else {
-        return;
-      }
-      await _syncMetadata(song);
-      await _activePlayer.play();
-    } catch (e) {
-      debugPrint('Playback error: $e');
-    }
+    await loadAndPlaySong(song);
   }
 
   Future<void> playSong(SoraSong song) async {
-    _cancelCrossfade();
     final idx = state.queue.indexWhere((s) => s.id == song.id);
     if (idx != -1) {
       await playAtQueueIndex(idx);
       return;
     }
 
-    _hasGaplessPlaylist = false;
-    state = state.copyWith(queue: [song, ...state.queue], currentIndex: 0);
+    final updated = [song, ...state.queue];
+    if (!_originalQueue.any((s) => s.id == song.id)) {
+      _originalQueue = [song, ..._originalQueue];
+    }
+    state = state.copyWith(
+      queue: updated,
+      currentIndex: 0,
+      position: Duration.zero,
+    );
+    await loadAndPlaySong(song);
+  }
 
+  @protected
+  Future<void> loadAndPlaySong(SoraSong song) async {
     try {
       await _activePlayer.setVolume(1.0);
       if (!kIsWeb && song.data != null && song.data!.isNotEmpty) {
@@ -256,7 +215,6 @@ class AudioPlayerNotifier extends StateNotifier<AudioPlayerState> {
       } else {
         return;
       }
-
       await _syncMetadata(song);
       await _activePlayer.play();
     } catch (e) {
@@ -271,109 +229,6 @@ class AudioPlayerNotifier extends StateNotifier<AudioPlayerState> {
       art = await _repo.getArtwork(song.id);
     }
     await _handler.updateNowPlayingMetadata(song, artworkBytes: art);
-  }
-
-  void _checkCrossfadeTrigger(Duration position, Duration? totalDuration) {
-    final settings = _settings;
-    if (!settings.crossfadeEnabled || settings.crossfadeSeconds <= 0) return;
-    if (_isCrossfading || !state.isPlaying || totalDuration == null) return;
-    if (totalDuration.inSeconds <= settings.crossfadeSeconds + 1) return;
-
-    final nextIdx = _computeNextIndex();
-    if (nextIdx == null) return;
-
-    final remaining = totalDuration - position;
-    if (remaining.inMilliseconds > 0 &&
-        remaining.inMilliseconds <= settings.crossfadeSeconds * 1000) {
-      _startCrossfadeTo(nextIdx, settings.crossfadeSeconds);
-    }
-  }
-
-  Future<void> _startCrossfadeTo(int nextIdx, int durationSec) async {
-    if (_isCrossfading) return;
-    _isCrossfading = true;
-
-    final outgoing = _activePlayer;
-    final incoming = _standbyPlayer;
-    final nextSong = state.queue[nextIdx];
-
-    try {
-      await incoming.setVolume(0.0);
-      if (!kIsWeb && nextSong.data != null && nextSong.data!.isNotEmpty) {
-        await incoming.setFilePath(nextSong.data!);
-      } else if (nextSong.uri != null && nextSong.uri!.isNotEmpty) {
-        await incoming.setUrl(nextSong.uri!);
-      } else {
-        _isCrossfading = false;
-        return;
-      }
-
-      await incoming.play();
-
-      // Swap active player immediately for UI & controls
-      _hasGaplessPlaylist = false;
-      _activePlayer = incoming;
-      _standbyPlayer = outgoing;
-      _handler?.bindPlayer(_activePlayer);
-      _attachPlayerListeners(_activePlayer);
-      state = state.copyWith(currentIndex: nextIdx, position: Duration.zero);
-      await _syncMetadata(nextSong);
-
-      const stepMs = 50;
-      final totalSteps = (durationSec * 1000 / stepMs).round().clamp(1, 300);
-      int step = 0;
-
-      _crossfadeTimer?.cancel();
-      _crossfadeTimer = Timer.periodic(const Duration(milliseconds: stepMs), (timer) async {
-        step++;
-        final t = (step / totalSteps).clamp(0.0, 1.0);
-        try {
-          await incoming.setVolume(t);
-          await outgoing.setVolume(1.0 - t);
-        } catch (_) {}
-
-        if (step >= totalSteps) {
-          timer.cancel();
-          _isCrossfading = false;
-          try {
-            await outgoing.stop();
-            await outgoing.setVolume(1.0);
-          } catch (_) {}
-        }
-      });
-    } catch (e) {
-      debugPrint('Crossfade error: $e');
-      _isCrossfading = false;
-    }
-  }
-
-  void _cancelCrossfade() {
-    _crossfadeTimer?.cancel();
-    _crossfadeTimer = null;
-    if (_isCrossfading) {
-      _isCrossfading = false;
-      _standbyPlayer.stop();
-      _standbyPlayer.setVolume(1.0);
-      _activePlayer.setVolume(1.0);
-    }
-  }
-
-  int? _computeNextIndex() {
-    if (state.queue.isEmpty) return null;
-    if (state.loopMode == LoopMode.one) return state.currentIndex;
-    if (state.isShuffle && state.queue.length > 1) {
-      var nextIndex = (state.currentIndex + 1 + DateTime.now().millisecond) %
-          state.queue.length;
-      if (nextIndex == state.currentIndex) {
-        nextIndex = (state.currentIndex + 1) % state.queue.length;
-      }
-      return nextIndex;
-    }
-    final nextIndex = state.currentIndex + 1;
-    if (nextIndex >= state.queue.length) {
-      return state.loopMode == LoopMode.all ? 0 : null;
-    }
-    return nextIndex;
   }
 
   Future<void> togglePlayPause() async {
@@ -401,10 +256,30 @@ class AudioPlayerNotifier extends StateNotifier<AudioPlayerState> {
       await _activePlayer.play();
       return;
     }
-    final nextIndex = _computeNextIndex();
-    if (nextIndex == null) {
-      await _activePlayer.pause();
-      await _activePlayer.seek(Duration.zero);
+
+    final nextIndex = state.currentIndex + 1;
+    if (nextIndex >= state.queue.length) {
+      if (state.loopMode == LoopMode.all) {
+        if (state.isShuffle && state.queue.length > 1) {
+          final currentId = state.currentSong?.id;
+          final reshuffled = List<SoraSong>.from(state.queue)..shuffle(_random);
+          if (currentId != null && reshuffled.first.id == currentId) {
+            final swap = reshuffled.removeAt(0);
+            reshuffled.add(swap);
+          }
+          state = state.copyWith(
+            queue: reshuffled,
+            currentIndex: 0,
+            position: Duration.zero,
+          );
+          await loadAndPlaySong(reshuffled[0]);
+        } else {
+          await playAtQueueIndex(0);
+        }
+      } else {
+        await _activePlayer.pause();
+        await _activePlayer.seek(Duration.zero);
+      }
       return;
     }
     await playAtQueueIndex(nextIndex);
@@ -432,14 +307,6 @@ class AudioPlayerNotifier extends StateNotifier<AudioPlayerState> {
     final insertPos = (state.currentIndex + 1).clamp(0, updated.length);
     updated.insert(insertPos, song);
     state = state.copyWith(queue: updated);
-    if (_hasGaplessPlaylist) {
-      final src = _sourceForSong(song);
-      if (src != null) {
-        try {
-          await _activePlayer.insertAudioSource(insertPos, src);
-        } catch (_) {}
-      }
-    }
   }
 
   Future<void> addToQueue(SoraSong song) async {
@@ -448,14 +315,6 @@ class AudioPlayerNotifier extends StateNotifier<AudioPlayerState> {
       await setQueueAndPlay(updated);
     } else {
       state = state.copyWith(queue: updated);
-      if (_hasGaplessPlaylist) {
-        final src = _sourceForSong(song);
-        if (src != null) {
-          try {
-            await _activePlayer.addAudioSource(src);
-          } catch (_) {}
-        }
-      }
     }
   }
 
@@ -474,29 +333,55 @@ class AudioPlayerNotifier extends StateNotifier<AudioPlayerState> {
     final item = updated.removeAt(fromQueueIndex);
     updated.insert(toQueueIndex, item);
     state = state.copyWith(queue: updated);
-    if (_hasGaplessPlaylist) {
-      try {
-        await _activePlayer.moveAudioSource(fromQueueIndex, toQueueIndex);
-      } catch (_) {}
-    }
   }
 
   Future<void> clearUpNext() async {
     if (state.currentIndex < 0 || state.currentIndex >= state.queue.length) return;
-    final start = state.currentIndex + 1;
-    final end = state.queue.length;
     state = state.copyWith(
-      queue: state.queue.sublist(0, start),
+      queue: state.queue.sublist(0, state.currentIndex + 1),
     );
-    if (_hasGaplessPlaylist && end > start) {
-      try {
-        await _activePlayer.removeAudioSourceRange(start, end);
-      } catch (_) {}
-    }
   }
 
   void toggleShuffle() {
-    state = state.copyWith(isShuffle: !state.isShuffle);
+    final nextShuffle = !state.isShuffle;
+    if (state.queue.isEmpty) {
+      state = state.copyWith(isShuffle: nextShuffle);
+      return;
+    }
+
+    if (nextShuffle) {
+      if (_originalQueue.isEmpty) {
+        _originalQueue = List<SoraSong>.from(state.queue);
+      }
+      final active = state.currentSong;
+      if (active == null) {
+        final shuffled = List<SoraSong>.from(state.queue)..shuffle(_random);
+        state = state.copyWith(isShuffle: true, queue: shuffled);
+      } else {
+        final currentPos = state.currentIndex;
+        final others = <SoraSong>[
+          ...state.queue.sublist(0, currentPos),
+          ...state.queue.sublist(currentPos + 1),
+        ]..shuffle(_random);
+        state = state.copyWith(
+          isShuffle: true,
+          queue: [active, ...others],
+          currentIndex: 0,
+        );
+      }
+    } else {
+      final restored = _originalQueue.isNotEmpty
+          ? List<SoraSong>.from(_originalQueue)
+          : List<SoraSong>.from(state.queue);
+      final active = state.currentSong;
+      final restoredIdx =
+          active != null ? restored.indexWhere((s) => s.id == active.id) : 0;
+      state = state.copyWith(
+        isShuffle: false,
+        queue: restored,
+        currentIndex: restoredIdx >= 0 ? restoredIdx : 0,
+      );
+    }
   }
 
   void cycleLoopMode() {
@@ -511,14 +396,12 @@ class AudioPlayerNotifier extends StateNotifier<AudioPlayerState> {
 
   @override
   void dispose() {
-    _cancelCrossfade();
     for (final s in _subs) {
       s.cancel();
     }
     if (_handler == null) {
       _activePlayer.dispose();
     }
-    _standbyPlayer.dispose();
     super.dispose();
   }
 }
@@ -618,6 +501,23 @@ class PlaylistsNotifier extends StateNotifier<List<SoraPlaylist>> {
     await _save();
   }
 
+  Future<void> addSongsToPlaylists(
+    List<int> songIds,
+    Set<String> selectedPlaylistIds,
+  ) async {
+    if (songIds.isEmpty || selectedPlaylistIds.isEmpty) return;
+    _dirty = true;
+    state = state.map((p) {
+      if (!selectedPlaylistIds.contains(p.id)) return p;
+      final merged = List<int>.from(p.songIds);
+      for (final id in songIds) {
+        if (!merged.contains(id)) merged.add(id);
+      }
+      return p.copyWith(songIds: merged);
+    }).toList();
+    await _save();
+  }
+
   Future<void> addSongToPlaylist(String playlistId, int songId) async {
     _dirty = true;
     state = state.map((p) {
@@ -686,6 +586,34 @@ class RecentSearchesNotifier extends StateNotifier<List<int>> {
   }
 }
 
+/// Manages long-press multi-selection of tracks for batch adding to playlists.
+class SongSelectionNotifier extends StateNotifier<Set<int>> {
+  SongSelectionNotifier() : super(const {});
+
+  void startSelection(int songId) {
+    state = {...state, songId};
+  }
+
+  void toggle(int songId) {
+    if (state.contains(songId)) {
+      final next = Set<int>.from(state)..remove(songId);
+      state = next;
+    } else {
+      state = {...state, songId};
+    }
+  }
+
+  void selectAll(Iterable<int> songIds) {
+    state = songIds.toSet();
+  }
+
+  void clear() {
+    if (state.isNotEmpty) {
+      state = const {};
+    }
+  }
+}
+
 final audioHandlerProvider = Provider<SoraAudioHandler?>((ref) => null);
 
 final audioQueryRepositoryProvider = Provider((ref) => AudioQueryRepository());
@@ -712,6 +640,11 @@ final playlistsProvider =
 final recentSearchesProvider =
     StateNotifierProvider<RecentSearchesNotifier, List<int>>((ref) {
   return RecentSearchesNotifier();
+});
+
+final songSelectionProvider =
+    StateNotifierProvider<SongSelectionNotifier, Set<int>>((ref) {
+  return SongSelectionNotifier();
 });
 
 class QueueNotificationState {

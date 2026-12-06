@@ -10,7 +10,9 @@ import '../widgets/track_list_tile.dart';
 
 /// 03 — Local Folders from pen.dev (SbCYE)
 class FoldersScreen extends ConsumerStatefulWidget {
-  const FoldersScreen({super.key});
+  final bool isActive;
+
+  const FoldersScreen({super.key, this.isActive = true});
 
   @override
   ConsumerState<FoldersScreen> createState() => _FoldersScreenState();
@@ -23,16 +25,24 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
   Widget build(BuildContext context) {
     final libraryAsync = ref.watch(librarySongsProvider);
 
-    return Scaffold(
-      backgroundColor: SoraColors.bgPrimary,
-      body: SafeArea(
-        bottom: false,
-        child: libraryAsync.when(
-          data: (songs) => _buildContent(context, songs),
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: SoraColors.accentPrimary),
+    return PopScope(
+      canPop: !widget.isActive || _selectedFolder == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selectedFolder != null) {
+          setState(() => _selectedFolder = null);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: SoraColors.bgPrimary,
+        body: SafeArea(
+          bottom: false,
+          child: libraryAsync.when(
+            data: (songs) => _buildContent(context, songs),
+            loading: () => const Center(
+              child: CircularProgressIndicator(color: SoraColors.accentPrimary),
+            ),
+            error: (e, _) => Center(child: Text('$e', style: SoraTheme.artist)),
           ),
-          error: (e, _) => Center(child: Text('$e', style: SoraTheme.artist)),
         ),
       ),
     );
@@ -53,60 +63,36 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 160),
       children: [
-        // Header Row: "Folders" + Scan Folder Btn (34x34 circle)
+        // Header Row: "Folders" or "<Folder Name>"
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             _selectedFolder != null
-                ? GestureDetector(
-                    onTap: () => setState(() => _selectedFolder = null),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          LucideIcons.chevronLeft,
-                          size: 22,
-                          color: SoraColors.accentPrimary,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          _selectedFolder!,
-                          style: SoraTheme.screenTitle.copyWith(fontSize: 24),
-                        ),
-                      ],
+                ? Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _selectedFolder = null),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            LucideIcons.chevronLeft,
+                            size: 22,
+                            color: SoraColors.accentPrimary,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              _selectedFolder!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: SoraTheme.screenTitle.copyWith(fontSize: 24),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   )
                 : const Text('Folders', style: SoraTheme.screenTitle),
-            GestureDetector(
-              onTap: () async {
-                await ref.read(librarySongsProvider.notifier).scanLibrary();
-                final picked = await ref
-                    .read(librarySongsProvider.notifier)
-                    .pickLocalFiles();
-                if (picked > 0 && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Added $picked local audio file(s)'),
-                      backgroundColor: SoraColors.surfaceCard,
-                    ),
-                  );
-                }
-              },
-              child: Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: SoraColors.surfaceCard,
-                  borderRadius: BorderRadius.circular(17),
-                  border: Border.all(color: SoraColors.divider, width: 1),
-                ),
-                child: const Icon(
-                  LucideIcons.folderSync,
-                  size: 17,
-                  color: SoraColors.textPrimary,
-                ),
-              ),
-            ),
           ],
         ),
 
@@ -211,7 +197,7 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
             padding: EdgeInsets.symmetric(vertical: 32),
             child: Center(
               child: Text(
-                'No local audio files scanned.\nTap the sync icon above to scan or add audio.',
+                'No local audio files found in this folder.',
                 textAlign: TextAlign.center,
                 style: SoraTheme.artist,
               ),

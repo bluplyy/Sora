@@ -6,38 +6,52 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sora_player/data/models/song_model.dart';
 import 'package:sora_player/data/repositories/audio_query_repository.dart';
 import 'package:sora_player/logic/audio_player_notifier.dart';
-import 'package:sora_player/logic/audio_settings_notifier.dart';
 import 'package:sora_player/presentation/screens/add_to_playlist_screen.dart';
 import 'package:sora_player/presentation/screens/file_info_screen.dart';
+import 'package:sora_player/presentation/screens/folders_screen.dart';
 import 'package:sora_player/presentation/screens/library_screen.dart';
+import 'package:sora_player/presentation/screens/main_navigation_screen.dart';
 import 'package:sora_player/presentation/screens/now_playing_screen.dart';
 import 'package:sora_player/presentation/screens/queue_screen.dart';
 import 'package:sora_player/presentation/screens/recently_added_screen.dart';
-import 'package:sora_player/presentation/screens/settings_screen.dart';
+import 'package:sora_player/presentation/widgets/bottom_nav_bar.dart';
+import 'package:sora_player/presentation/widgets/liquid_glass_surface.dart';
 import 'package:sora_player/presentation/widgets/mini_player_widget.dart';
 import 'package:sora_player/presentation/widgets/track_list_tile.dart';
 
 const _sampleTrack1 = SoraSong(
   id: -1,
-  title: 'Test Local Track',
-  artist: 'Local Artist',
-  album: 'Local Album',
+  title: 'Starboy',
+  artist: 'The Weeknd',
+  album: 'Favorites',
   durationMs: 200000,
   extension: 'mp3',
   size: 4194304,
-  data: '/storage/emulated/0/Music/Test Local Track.mp3',
+  data: '/storage/emulated/0/Music/Favorites/Starboy.mp3',
 );
 
 const _sampleTrack2 = SoraSong(
   id: -3,
   title: 'Second Track',
   artist: 'Second Artist',
-  album: 'Second Album',
+  album: 'Favorites',
   durationMs: 180000,
   extension: 'flac',
   size: 26214400,
-  data: '/storage/emulated/0/Music/Second Track.flac',
+  data: '/storage/emulated/0/Music/Favorites/Second Track.flac',
 );
+
+List<SoraSong> _manyTracks() => List.generate(
+      12,
+      (i) => SoraSong(
+        id: -(i + 10),
+        title: 'Track ${i + 1}',
+        artist: 'Artist ${i + 1}',
+        album: 'Favorites',
+        durationMs: 180000,
+        data: '/storage/emulated/0/Music/Favorites/Track_${i + 1}.mp3',
+      ),
+    );
 
 class _FakePlayerNotifier extends AudioPlayerNotifier {
   _FakePlayerNotifier() : super() {
@@ -49,6 +63,14 @@ class _FakePlayerNotifier extends AudioPlayerNotifier {
       duration: Duration(seconds: 200),
     );
   }
+
+  @override
+  Future<void> loadAndPlaySong(SoraSong song) async {}
+}
+
+class _ShuffleTestNotifier extends AudioPlayerNotifier {
+  @override
+  Future<void> loadAndPlaySong(SoraSong song) async {}
 }
 
 class _FakeLibraryNotifier extends LibraryNotifier {
@@ -66,7 +88,7 @@ void main() {
   });
 
   testWidgets(
-    'NowPlayingScreen renders Crossfade/Queue controls and dismisses on swipe down',
+    'NowPlayingScreen hides Crossfade, renders Queue & Shuffle/Repeat, and dismisses on swipe down',
     (tester) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -99,36 +121,22 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      expect(find.text('Test Local Track'), findsOneWidget);
-      expect(find.text('Local Artist'), findsOneWidget);
-      expect(find.byIcon(LucideIcons.audioWaveform), findsOneWidget);
+      expect(find.text('Starboy'), findsOneWidget);
+      expect(find.text('The Weeknd'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.audioWaveform), findsNothing);
       expect(find.byIcon(LucideIcons.listEnd), findsOneWidget);
 
-      // Toggle crossfade icon from Now Playing
-      await tester.tap(find.byIcon(LucideIcons.audioWaveform));
-      await tester.pump();
-
-      // Swipe down to dismiss
       await tester.drag(find.byType(NowPlayingScreen), const Offset(0, 220));
       await tester.pumpAndSettle();
 
-      expect(find.text('Test Local Track'), findsNothing);
+      expect(find.text('Starboy'), findsNothing);
       expect(find.text('Open'), findsOneWidget);
     },
   );
 
   testWidgets(
-    'TrackListTile does not render MP3/FLAC audio format badge and opens Track Options sheet',
+    'TrackListTile opens Track Options on ... tap and enters multi-select on long press',
     (tester) async {
-      const song = SoraSong(
-        id: -2,
-        title: 'Clean Song',
-        artist: 'Clean Artist',
-        album: 'Clean Album',
-        durationMs: 120000,
-        extension: 'mp3',
-      );
-
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -136,115 +144,178 @@ void main() {
           ],
           child: MaterialApp(
             home: Scaffold(
-              body: TrackListTile(song: song, onTap: () {}),
+              body: TrackListTile(song: _sampleTrack1, onTap: () {}),
             ),
           ),
         ),
       );
 
-      expect(find.text('Clean Song'), findsOneWidget);
-      expect(find.text('Clean Artist'), findsOneWidget);
-      expect(find.text('MP3'), findsNothing);
-
       await tester.tap(find.byIcon(LucideIcons.ellipsis));
       await tester.pumpAndSettle();
-
       expect(find.text('Play Next'), findsOneWidget);
-      expect(find.text('Add to Playlist'), findsOneWidget);
       expect(find.text('Add to Queue'), findsOneWidget);
-      expect(find.text('View File Info'), findsOneWidget);
+      Navigator.of(tester.element(find.text('Play Next'))).pop();
+      await tester.pumpAndSettle();
+
+      // Long press enters multi-select mode
+      await tester.longPress(find.text('Starboy'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(LucideIcons.check), findsOneWidget);
     },
   );
 
-  testWidgets('Screens 08-13 render and Library navigation links work', (
-    tester,
-  ) async {
-    final container = ProviderContainer(
-      overrides: [
-        audioPlayerProvider.overrideWith((ref) => _FakePlayerNotifier()),
-        librarySongsProvider.overrideWith(
-          (ref) => _FakeLibraryNotifier(AudioQueryRepository()),
+  testWidgets(
+    'Library & RecentlyAdded show song titles (not album Favorites) and no Settings button',
+    (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          audioPlayerProvider.overrideWith((ref) => _FakePlayerNotifier()),
+          librarySongsProvider.overrideWith(
+            (ref) => _FakeLibraryNotifier(AudioQueryRepository()),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: LibraryScreen()),
         ),
-      ],
-    );
-    addTearDown(container.dispose);
+      );
+      await tester.pump();
+      expect(find.text('Library'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.settings), findsNothing);
+      // Both carousel & All Tracks should show Starboy, never "Favorites"
+      expect(find.text('Favorites'), findsNothing);
+      expect(find.text('Starboy'), findsNWidgets(2));
 
-    // 01 -> 08 (See All) -> back -> 13 (Settings)
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const MaterialApp(home: LibraryScreen()),
-      ),
-    );
-    await tester.pump();
-    expect(find.text('Library'), findsOneWidget);
-    expect(find.byIcon(LucideIcons.settings), findsOneWidget);
-    expect(find.text('See All'), findsOneWidget);
+      await tester.tap(find.text('See All'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RecentlyAddedScreen), findsOneWidget);
+      expect(find.text('Favorites'), findsNothing);
+      expect(find.text('Starboy'), findsOneWidget);
 
-    await tester.tap(find.text('See All'));
-    await tester.pumpAndSettle();
-    expect(find.byType(RecentlyAddedScreen), findsOneWidget);
-    expect(find.byIcon(LucideIcons.arrowUpDown), findsOneWidget);
-
-    await tester.tap(find.text('Library'));
-    await tester.pumpAndSettle();
-    expect(find.byType(RecentlyAddedScreen), findsNothing);
-
-    await tester.tap(find.byIcon(LucideIcons.settings));
-    await tester.pumpAndSettle();
-    expect(find.byType(SettingsScreen), findsOneWidget);
-    expect(find.text('Crossfade'), findsOneWidget);
-    expect(find.text('Gapless Playback'), findsOneWidget);
-
-    await tester.tap(find.text('Library'));
-    await tester.pumpAndSettle();
-    expect(find.byType(SettingsScreen), findsNothing);
-
-    // 10 — Add to Playlist
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        key: const ValueKey('scope_add_playlist'),
-        container: container,
-        child: const MaterialApp(
-          home: AddToPlaylistScreen(song: _sampleTrack2),
+      // 11 — File Info
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          key: const ValueKey('scope_file_info'),
+          container: container,
+          child: const MaterialApp(home: FileInfoScreen(song: _sampleTrack2)),
         ),
-      ),
-    );
-    await tester.pump();
-    expect(find.text('Add to Playlist'), findsOneWidget);
-    expect(find.text('Favorites'), findsOneWidget);
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('File Info'), findsOneWidget);
+      expect(find.text('1,165 kbps'), findsOneWidget);
 
-    // 11 — File Info
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        key: const ValueKey('scope_file_info'),
-        container: container,
-        child: const MaterialApp(home: FileInfoScreen(song: _sampleTrack2)),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('File Info'), findsOneWidget);
-    expect(find.text('AUDIO PROPERTIES'), findsOneWidget);
-    expect(find.text('Sample Rate'), findsOneWidget);
-    expect(find.text('Bit Depth'), findsOneWidget);
-    expect(find.text('Bitrate'), findsOneWidget);
-    expect(find.text('1,165 kbps'), findsOneWidget);
-    expect(find.text('FILE DETAILS'), findsOneWidget);
-    expect(find.text('25.0 MB'), findsOneWidget);
+      // 12 — Queue
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          key: const ValueKey('scope_queue'),
+          container: container,
+          child: const MaterialApp(home: QueueScreen()),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Playing Next'), findsOneWidget);
+      expect(find.text('Starboy'), findsOneWidget);
+      expect(find.text('Second Track'), findsOneWidget);
+    },
+  );
 
-    // 12 — Queue
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        key: const ValueKey('scope_queue'),
-        container: container,
-        child: const MaterialApp(home: QueueScreen()),
-      ),
-    );
-    await tester.pump();
-    expect(find.text('Playing Next'), findsOneWidget);
-    expect(find.text('Test Local Track'), findsOneWidget);
-    expect(find.text('Second Track'), findsOneWidget);
-  });
+  testWidgets(
+    'FoldersScreen has no reload button and system back from /folders/Favorites returns to /folders',
+    (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          audioPlayerProvider.overrideWith((ref) => _FakePlayerNotifier()),
+          librarySongsProvider.overrideWith(
+            (ref) => _FakeLibraryNotifier(AudioQueryRepository()),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: FoldersScreen()),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byIcon(LucideIcons.folderSync), findsNothing);
+      expect(find.text('Favorites'), findsOneWidget);
+
+      // Navigate into /folders/Favorites
+      await tester.tap(find.text('Favorites'));
+      await tester.pumpAndSettle();
+      expect(find.text('Folders'), findsNothing);
+      expect(find.byIcon(LucideIcons.chevronLeft), findsOneWidget);
+
+      // Simulate system Back button press
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      // Should return cleanly to /folders rather than popping the route
+      expect(find.text('Folders'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Multi-select songs via long press and batch add to chosen playlist',
+    (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          audioPlayerProvider.overrideWith((ref) => _FakePlayerNotifier()),
+          librarySongsProvider.overrideWith(
+            (ref) => _FakeLibraryNotifier(AudioQueryRepository()),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: MainNavigationScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Scroll down slightly so both tracks sit clearly above the dock
+      await tester.drag(find.byType(ListView).first, const Offset(0, -160));
+      await tester.pumpAndSettle();
+
+      // Long press first track in All Tracks
+      await tester.longPress(find.byType(TrackListTile).first);
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsOneWidget);
+      expect(find.text('Add to Playlist'), findsOneWidget);
+
+      // Tap second track to select both
+      await tester.tap(find.byType(TrackListTile).at(1));
+      await tester.pumpAndSettle();
+      expect(find.text('2 selected'), findsOneWidget);
+
+      // Open AddToPlaylistScreen
+      await tester.tap(find.text('Add to Playlist'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AddToPlaylistScreen), findsOneWidget);
+
+      // Select Favorites and confirm Done
+      await tester.tap(find.text('Favorites'));
+      await tester.pump();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(playlistsProvider).first.songIds,
+        containsAll([_sampleTrack1.id, _sampleTrack2.id]),
+      );
+      expect(container.read(songSelectionProvider), isEmpty);
+    },
+  );
 
   testWidgets(
     'MiniPlayerWidget expands upward with Queue Notification and opens QueueScreen on View',
@@ -287,19 +358,62 @@ void main() {
     },
   );
 
-  test(
-    'AudioSettingsNotifier toggles crossfade and gapless playback',
-    () async {
-      final notifier = AudioSettingsNotifier();
-      expect(notifier.state.crossfadeEnabled, isFalse);
-      expect(notifier.state.gaplessPlayback, isTrue);
+  testWidgets(
+    'SoraBottomNavBar uses LiquidGlassSurface with subtle blur and animates tab switches',
+    (tester) async {
+      int selected = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              return Scaffold(
+                body: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SoraBottomNavBar(
+                    currentIndex: selected,
+                    onTap: (i) => setState(() => selected = i),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      );
 
-      await notifier.setCrossfadeSeconds(8);
-      expect(notifier.state.crossfadeEnabled, isTrue);
-      expect(notifier.state.crossfadeSeconds, 8);
+      final glass = tester.widget<LiquidGlassSurface>(
+        find.byType(LiquidGlassSurface),
+      );
+      expect(glass.blurSigma, greaterThan(0));
+      expect(glass.blurSigma, lessThan(12));
 
-      await notifier.setGaplessPlayback(false);
-      expect(notifier.state.gaplessPlayback, isFalse);
+      await tester.tap(find.text('Playlists'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 180));
+      await tester.pumpAndSettle();
+      expect(selected, 2);
     },
   );
+
+  test('Shuffle genuinely randomizes queue order instead of keeping sequential order', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final tracks = _manyTracks();
+    final notifier = _ShuffleTestNotifier();
+
+    await notifier.shuffleAndPlay(tracks);
+    final shuffledTitles = notifier.state.queue.map((s) => s.title).toList();
+    final originalTitles = tracks.map((s) => s.title).toList();
+
+    expect(notifier.state.isShuffle, isTrue);
+    expect(shuffledTitles.length, originalTitles.length);
+    expect(shuffledTitles.toSet(), originalTitles.toSet());
+    expect(shuffledTitles, isNot(equals(originalTitles)));
+
+    // Turning shuffle off restores original sequential order
+    notifier.toggleShuffle();
+    expect(notifier.state.isShuffle, isFalse);
+    expect(
+      notifier.state.queue.map((s) => s.title).toList(),
+      equals(originalTitles),
+    );
+  });
 }

@@ -30,20 +30,42 @@ class TrackListTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final playerState = ref.watch(audioPlayerProvider);
+    final selectedIds = ref.watch(songSelectionProvider);
+    final isSelecting = selectedIds.isNotEmpty;
+    final isSelected = selectedIds.contains(song.id);
     final isCurrent = playerState.currentSong?.id == song.id;
     final isNumbered = index != null;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
+      onTap: () {
+        if (isSelecting) {
+          ref.read(songSelectionProvider.notifier).toggle(song.id);
+        } else {
+          onTap();
+        }
+      },
+      onLongPress: () {
+        final notifier = ref.read(songSelectionProvider.notifier);
+        if (isSelecting) {
+          notifier.toggle(song.id);
+        } else {
+          notifier.startSelection(song.id);
+        }
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
         height: isNumbered ? 60 : 64,
         padding: EdgeInsets.symmetric(
           vertical: isNumbered ? 6 : 8,
-          horizontal: isNumbered ? 4 : 0,
+          horizontal: isNumbered ? 4 : (isSelected ? 8 : 0),
         ),
         decoration: BoxDecoration(
-          border: showDivider
+          color: isSelected
+              ? SoraColors.accentPrimary.withValues(alpha: 0.1)
+              : Colors.transparent,
+          borderRadius: isSelected ? BorderRadius.circular(10) : null,
+          border: showDivider && !isSelected
               ? const Border(
                   bottom: BorderSide(color: SoraColors.divider, width: 1),
                 )
@@ -115,24 +137,47 @@ class TrackListTile extends ConsumerWidget {
 
             const SizedBox(width: 12),
 
-            // Right Meta Context Menu
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => showTrackOptionsSheet(
-                context,
-                ref,
-                song,
-                onRemoveFromPlaylist: onRemoveFromPlaylist,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(6),
-                child: Icon(
-                  LucideIcons.ellipsis,
-                  size: isNumbered ? 17 : 18,
-                  color: SoraColors.textSecondary,
+            // Right Meta Context Menu or Multi-Select Checkbox
+            if (isSelecting)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? SoraColors.accentPrimary
+                      : Colors.transparent,
+                  shape: BoxShape.circle,
+                  border: isSelected
+                      ? null
+                      : Border.all(color: SoraColors.textMuted, width: 1.5),
+                ),
+                child: isSelected
+                    ? const Icon(
+                        LucideIcons.check,
+                        size: 13,
+                        color: Colors.white,
+                      )
+                    : null,
+              )
+            else
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => showTrackOptionsSheet(
+                  context,
+                  ref,
+                  song,
+                  onRemoveFromPlaylist: onRemoveFromPlaylist,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Icon(
+                    LucideIcons.ellipsis,
+                    size: isNumbered ? 17 : 18,
+                    color: SoraColors.textSecondary,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

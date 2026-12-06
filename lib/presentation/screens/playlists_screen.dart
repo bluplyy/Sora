@@ -12,7 +12,9 @@ import '../widgets/translucent_pill_button.dart';
 
 /// 04 — Playlists (zROkH) & 05 — Playlist Detail (RNShf) from pen.dev
 class PlaylistsScreen extends ConsumerStatefulWidget {
-  const PlaylistsScreen({super.key});
+  final bool isActive;
+
+  const PlaylistsScreen({super.key, this.isActive = true});
 
   @override
   ConsumerState<PlaylistsScreen> createState() => _PlaylistsScreenState();
@@ -27,7 +29,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
     final playlists = ref.watch(playlistsProvider);
 
     return PopScope(
-      canPop: _selectedPlaylistId == null,
+      canPop: !widget.isActive || _selectedPlaylistId == null,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _selectedPlaylistId != null) {
           setState(() => _selectedPlaylistId = null);
@@ -393,12 +395,9 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                 label: 'Shuffle',
                 onTap: () {
                   if (playlistSongs.isNotEmpty) {
-                    if (!ref.read(audioPlayerProvider).isShuffle) {
-                      ref.read(audioPlayerProvider.notifier).toggleShuffle();
-                    }
                     ref
                         .read(audioPlayerProvider.notifier)
-                        .setQueueAndPlay(playlistSongs, initialIndex: 0);
+                        .shuffleAndPlay(playlistSongs);
                   }
                 },
               ),

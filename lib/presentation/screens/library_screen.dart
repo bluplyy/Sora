@@ -10,11 +10,12 @@ import '../widgets/artwork_box.dart';
 import '../widgets/track_list_tile.dart';
 import '../widgets/translucent_pill_button.dart';
 import 'recently_added_screen.dart';
-import 'settings_screen.dart';
 
 /// 01 — Library (Home) from pen.dev (zYFHt) & linked 08 — Recently Added (heMgq)
 class LibraryScreen extends ConsumerStatefulWidget {
-  const LibraryScreen({super.key});
+  final bool isActive;
+
+  const LibraryScreen({super.key, this.isActive = true});
 
   @override
   ConsumerState<LibraryScreen> createState() => _LibraryScreenState();
@@ -28,7 +29,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final libraryAsync = ref.watch(librarySongsProvider);
 
     return PopScope(
-      canPop: !_showRecentlyAdded,
+      canPop: !widget.isActive || !_showRecentlyAdded,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _showRecentlyAdded) {
           setState(() => _showRecentlyAdded = false);
@@ -79,37 +80,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const Text('Library', style: SoraTheme.screenTitle),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const SettingsScreen(),
-                      ),
-                    );
-                  },
-                  child: Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: SoraColors.surfaceCard,
-                      borderRadius: BorderRadius.circular(17),
-                      border: Border.all(color: SoraColors.divider, width: 1),
-                    ),
-                    child: const Icon(
-                      LucideIcons.settings,
-                      size: 17,
-                      color: SoraColors.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            const Text('Library', style: SoraTheme.screenTitle),
             const Spacer(),
             Container(
               width: double.infinity,
@@ -176,35 +147,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 160),
       children: [
         // Header
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            const Text('Library', style: SoraTheme.screenTitle),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const SettingsScreen()),
-                );
-              },
-              child: Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: SoraColors.surfaceCard,
-                  borderRadius: BorderRadius.circular(17),
-                  border: Border.all(color: SoraColors.divider, width: 1),
-                ),
-                child: const Icon(
-                  LucideIcons.settings,
-                  size: 17,
-                  color: SoraColors.textPrimary,
-                ),
-              ),
-            ),
-          ],
-        ),
+        const Text('Library', style: SoraTheme.screenTitle),
 
         const SizedBox(height: 13),
 
@@ -262,7 +205,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       ),
                       const SizedBox(height: 7),
                       Text(
-                        song.album != 'Unknown Album' ? song.album : song.title,
+                        song.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -299,12 +242,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             const Text('All Tracks', style: SoraTheme.sectionHeader),
             GestureDetector(
               onTap: () {
-                if (!ref.read(audioPlayerProvider).isShuffle) {
-                  ref.read(audioPlayerProvider.notifier).toggleShuffle();
-                }
                 ref
                     .read(audioPlayerProvider.notifier)
-                    .setQueueAndPlay(songs, initialIndex: 0);
+                    .shuffleAndPlay(songs);
               },
               child: const Row(
                 children: [

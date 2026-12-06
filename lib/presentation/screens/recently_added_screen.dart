@@ -181,10 +181,6 @@ class _RecentlyAddedScreenState extends ConsumerState<RecentlyAddedScreen> {
                           delegate: SliverChildBuilderDelegate(
                             (context, index) {
                               final song = sorted[index];
-                              final primaryLabel =
-                                  song.album != 'Unknown Album'
-                                      ? song.album
-                                      : song.title;
                               return GestureDetector(
                                 behavior: HitTestBehavior.opaque,
                                 onTap: () {
@@ -215,7 +211,7 @@ class _RecentlyAddedScreenState extends ConsumerState<RecentlyAddedScreen> {
                                     ),
                                     const SizedBox(height: 7),
                                     Text(
-                                      primaryLabel,
+                                      song.title,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(

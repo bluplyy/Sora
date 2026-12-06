@@ -12,11 +12,9 @@ import '../../core/theme/sora_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/song_model.dart';
 import '../../logic/audio_player_notifier.dart';
-import '../../logic/audio_settings_notifier.dart';
 import '../widgets/artwork_box.dart';
 import '../widgets/track_options_sheet.dart';
 import 'queue_screen.dart';
-import 'settings_screen.dart';
 
 /// 02 — Now Playing from pen.dev (qWGN8)
 /// - Hero Album Artwork card (cornerRadius 20, glass-border)
@@ -177,7 +175,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   @override
   Widget build(BuildContext context) {
     final playerState = ref.watch(audioPlayerProvider);
-    final settings = ref.watch(audioSettingsProvider);
     final song = playerState.currentSong;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -656,7 +653,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
 
                                     const SizedBox(height: 24),
 
-                                    // Centered Shuffle, Crossfade & Repeat Row below controls (s4zVi in pen.dev)
+                                    // Centered Shuffle & Repeat Row below controls
                                     Center(
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
@@ -685,55 +682,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                               ),
                                             ),
                                           ),
-                                          const SizedBox(width: 36),
-                                          GestureDetector(
-                                            behavior: HitTestBehavior.opaque,
-                                            onTap: () {
-                                              final next =
-                                                  !settings.crossfadeEnabled;
-                                              ref
-                                                  .read(
-                                                    audioSettingsProvider
-                                                        .notifier,
-                                                  )
-                                                  .setCrossfadeEnabled(next);
-                                              if (next &&
-                                                  settings.crossfadeSeconds ==
-                                                      0) {
-                                                ref
-                                                    .read(
-                                                      audioSettingsProvider
-                                                          .notifier,
-                                                    )
-                                                    .setCrossfadeSeconds(5);
-                                              }
-                                            },
-                                            onLongPress: () {
-                                              Navigator.of(context).push(
-                                                MaterialPageRoute(
-                                                  builder: (_) =>
-                                                      const SettingsScreen(),
-                                                ),
-                                              );
-                                            },
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 16,
-                                                    vertical: 8,
-                                                  ),
-                                              child: Icon(
-                                                LucideIcons.audioWaveform,
-                                                size: 20,
-                                                color: settings.crossfadeEnabled
-                                                    ? SoraColors.accentPrimary
-                                                    : Colors.white.withValues(
-                                                        alpha: 0.65,
-                                                      ),
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 36),
+                                          const SizedBox(width: 48),
                                           GestureDetector(
                                             behavior: HitTestBehavior.opaque,
                                             onTap: () => ref

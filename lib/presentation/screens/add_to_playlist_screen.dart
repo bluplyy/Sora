@@ -10,9 +10,14 @@ import '../widgets/artwork_box.dart';
 
 /// 10 — Add to Playlist matching pen.dev (hXKo5)
 class AddToPlaylistScreen extends ConsumerStatefulWidget {
-  final SoraSong song;
+  final SoraSong? song;
+  final List<int>? songIds;
 
-  const AddToPlaylistScreen({super.key, required this.song});
+  const AddToPlaylistScreen({
+    super.key,
+    this.song,
+    this.songIds,
+  }) : assert(song != null || songIds != null);
 
   @override
   ConsumerState<AddToPlaylistScreen> createState() =>
@@ -24,14 +29,28 @@ class _AddToPlaylistScreenState extends ConsumerState<AddToPlaylistScreen> {
   late final Set<String> _selectedIds;
   String _query = '';
 
+  List<int> get _targetSongIds =>
+      widget.songIds ?? [if (widget.song != null) widget.song!.id];
+
+  bool get _isMultiSelect => _targetSongIds.length > 1;
+
   @override
   void initState() {
     super.initState();
     final playlists = ref.read(playlistsProvider);
-    _selectedIds = playlists
-        .where((p) => p.songIds.contains(widget.song.id))
-        .map((p) => p.id)
-        .toSet();
+    final ids = _targetSongIds;
+    if (ids.length == 1) {
+      final singleId = ids.first;
+      _selectedIds = playlists
+          .where((p) => p.songIds.contains(singleId))
+          .map((p) => p.id)
+          .toSet();
+    } else {
+      _selectedIds = playlists
+          .where((p) => ids.isNotEmpty && ids.every(p.songIds.contains))
+          .map((p) => p.id)
+          .toSet();
+    }
   }
 
   @override
@@ -41,10 +60,14 @@ class _AddToPlaylistScreenState extends ConsumerState<AddToPlaylistScreen> {
   }
 
   Future<void> _saveAndClose() async {
-    await ref
-        .read(playlistsProvider.notifier)
-        .setSongPlaylists(widget.song.id, _selectedIds);
-    if (mounted) Navigator.of(context).pop();
+    final ids = _targetSongIds;
+    final notifier = ref.read(playlistsProvider.notifier);
+    if (_isMultiSelect) {
+      await notifier.addSongsToPlaylists(ids, _selectedIds);
+    } else if (ids.isNotEmpty) {
+      await notifier.setSongPlaylists(ids.first, _selectedIds);
+    }
+    if (mounted) Navigator.of(context).pop(true);
   }
 
   @override
