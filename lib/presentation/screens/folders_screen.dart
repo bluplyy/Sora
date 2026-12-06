@@ -221,7 +221,8 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
         else
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 160),
-            sliver: SliverList.builder(
+            sliver: SliverFixedExtentList.builder(
+              itemExtent: 64,
               itemCount: visibleSongs.length,
               itemBuilder: (_, i) {
                 final song = visibleSongs[i];

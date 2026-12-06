@@ -285,7 +285,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         // Lazy-rendered All Tracks List
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 160),
-          sliver: SliverList.builder(
+          sliver: SliverFixedExtentList.builder(
+            itemExtent: 64,
             itemCount: songs.length,
             itemBuilder: (_, i) {
               final song = songs[i];

@@ -446,7 +446,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
         else
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 160),
-            sliver: SliverList.builder(
+            sliver: SliverFixedExtentList.builder(
+              itemExtent: 60,
               itemCount: playlistSongs.length,
               itemBuilder: (_, i) {
                 final song = playlistSongs[i];

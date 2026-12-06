@@ -359,7 +359,7 @@ void main() {
   );
 
   testWidgets(
-    'SoraBottomNavBar uses LiquidGlassSurface with subtle blur and animates tab switches',
+    'SoraBottomNavBar uses LiquidGlassSurface without heavy blur and animates tab switches',
     (tester) async {
       int selected = 0;
       await tester.pumpWidget(
@@ -383,8 +383,8 @@ void main() {
       final glass = tester.widget<LiquidGlassSurface>(
         find.byType(LiquidGlassSurface),
       );
-      expect(glass.blurSigma, greaterThan(0));
-      expect(glass.blurSigma, lessThan(12));
+      expect(glass.blurSigma, 0);
+      expect(glass.refraction, greaterThan(0));
 
       await tester.tap(find.text('Playlists'));
       await tester.pump();
