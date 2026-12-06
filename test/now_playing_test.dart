@@ -380,17 +380,29 @@ void main() {
         ),
       );
 
-      final glass = tester.widget<LiquidGlassSurface>(
-        find.byType(LiquidGlassSurface),
-      );
-      expect(glass.blurSigma, 0);
-      expect(glass.refraction, greaterThan(0));
+      final glasses = tester
+          .widgetList<LiquidGlassSurface>(find.byType(LiquidGlassSurface))
+          .toList();
+      expect(glasses.length, 2);
+      for (final glass in glasses) {
+        expect(glass.blurSigma, 0);
+        expect(glass.refraction, greaterThan(0));
+      }
+
+      // Search icon is separated without text label and larger than nav icons
+      expect(find.text('Search'), findsNothing);
+      final searchIcon = tester.widget<Icon>(find.byIcon(LucideIcons.search));
+      expect(searchIcon.size, greaterThan(20));
 
       await tester.tap(find.text('Playlists'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 180));
       await tester.pumpAndSettle();
       expect(selected, 2);
+
+      await tester.tap(find.byIcon(LucideIcons.search));
+      await tester.pumpAndSettle();
+      expect(selected, 3);
     },
   );
 
