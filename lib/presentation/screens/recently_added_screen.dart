@@ -203,8 +203,8 @@ class _RecentlyAddedScreenState extends ConsumerState<RecentlyAddedScreen> {
                                       aspectRatio: 1,
                                       child: ArtworkBox(
                                         song: song,
-                                        width: double.infinity,
-                                        height: double.infinity,
+                                        width: tileWidth,
+                                        height: tileWidth,
                                         borderRadius: 12,
                                         iconSize: 40,
                                       ),

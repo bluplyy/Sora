@@ -29,11 +29,15 @@ class TrackListTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final playerState = ref.watch(audioPlayerProvider);
-    final selectedIds = ref.watch(songSelectionProvider);
-    final isSelecting = selectedIds.isNotEmpty;
-    final isSelected = selectedIds.contains(song.id);
-    final isCurrent = playerState.currentSong?.id == song.id;
+    final isCurrent = ref.watch(
+      audioPlayerProvider.select((s) => s.currentSong?.id == song.id),
+    );
+    final isSelecting = ref.watch(
+      songSelectionProvider.select((s) => s.isNotEmpty),
+    );
+    final isSelected = ref.watch(
+      songSelectionProvider.select((s) => s.contains(song.id)),
+    );
     final isNumbered = index != null;
 
     return GestureDetector(

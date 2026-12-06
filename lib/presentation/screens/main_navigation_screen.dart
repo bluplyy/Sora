@@ -42,14 +42,16 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
         backgroundColor: SoraColors.bgPrimary,
         body: Stack(
           children: [
-            IndexedStack(
-              index: _currentIndex,
-              children: [
-                LibraryScreen(isActive: _currentIndex == 0 && !isSelecting),
-                FoldersScreen(isActive: _currentIndex == 1 && !isSelecting),
-                PlaylistsScreen(isActive: _currentIndex == 2 && !isSelecting),
-                const SearchScreen(),
-              ],
+            RepaintBoundary(
+              child: IndexedStack(
+                index: _currentIndex,
+                children: [
+                  LibraryScreen(isActive: _currentIndex == 0 && !isSelecting),
+                  FoldersScreen(isActive: _currentIndex == 1 && !isSelecting),
+                  PlaylistsScreen(isActive: _currentIndex == 2 && !isSelecting),
+                  const SearchScreen(),
+                ],
+              ),
             ),
 
             // Responsive Bottom Overlay Dock

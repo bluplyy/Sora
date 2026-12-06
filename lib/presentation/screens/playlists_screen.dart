@@ -252,191 +252,224 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
     final playlistSongs = _effectiveSongs(playlist, allSongs);
     final durationLabel = _formatTotalDuration(playlistSongs);
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 2, 20, 160),
-      children: [
-        // Top Nav Bar: "< Playlists"
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => _selectedPlaylistId = null),
-              child: const Row(
-                children: [
-                  Icon(
-                    LucideIcons.chevronLeft,
-                    size: 20,
-                    color: SoraColors.accentPrimary,
-                  ),
-                  SizedBox(width: 4),
-                  Text(
-                    'Playlists',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                      color: SoraColors.accentPrimary,
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Top Nav Bar: "< Playlists"
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _selectedPlaylistId = null),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            LucideIcons.chevronLeft,
+                            size: 20,
+                            color: SoraColors.accentPrimary,
+                          ),
+                          SizedBox(width: 4),
+                          Text(
+                            'Playlists',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                              color: SoraColors.accentPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            if (playlist.id != 'favorites')
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _confirmDeletePlaylist(context, playlist),
-                child: const Padding(
-                  padding: EdgeInsets.all(6),
-                  child: Icon(
-                    LucideIcons.trash2,
-                    size: 18,
-                    color: SoraColors.textSecondary,
+                    if (playlist.id != 'favorites')
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _confirmDeletePlaylist(context, playlist),
+                        child: const Padding(
+                          padding: EdgeInsets.all(6),
+                          child: Icon(
+                            LucideIcons.trash2,
+                            size: 18,
+                            color: SoraColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+
+                const SizedBox(height: 16),
+
+                // Playlist Collage Artwork (2x2 responsive grid, cornerRadius 16, shadow)
+                Center(
+                  child: Builder(
+                    builder: (context) {
+                      final collageSize =
+                          (MediaQuery.of(context).size.width * 0.51).clamp(
+                            170.0,
+                            230.0,
+                          );
+                      return Container(
+                        width: collageSize,
+                        height: collageSize,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x80000000),
+                              offset: Offset(0, 14),
+                              blurRadius: 32,
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: _collageTile(playlistSongs, 0),
+                                    ),
+                                    Expanded(
+                                      child: _collageTile(playlistSongs, 1),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: _collageTile(playlistSongs, 2),
+                                    ),
+                                    Expanded(
+                                      child: _collageTile(playlistSongs, 3),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
-              ),
-          ],
-        ),
 
-        const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-        // Playlist Collage Artwork (2x2 responsive grid, cornerRadius 16, shadow)
-        Center(
-          child: Builder(
-            builder: (context) {
-              final collageSize = (MediaQuery.of(context).size.width * 0.51)
-                  .clamp(170.0, 230.0);
-              return Container(
-                width: collageSize,
-                height: collageSize,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x80000000),
-                      offset: Offset(0, 14),
-                      blurRadius: 32,
+                // Playlist Title & Meta
+                Center(
+                  child: Text(
+                    playlist.name,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
+                      color: SoraColors.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Center(
+                  child: Text(
+                    '${playlistSongs.length} songs • $durationLabel',
+                    style: SoraTheme.artist,
+                  ),
+                ),
+
+                const SizedBox(height: 16),
+
+                // Action Row: Play & Shuffle side-by-side
+                Row(
+                  children: [
+                    Expanded(
+                      child: TranslucentPillButton(
+                        icon: LucideIcons.play,
+                        label: 'Play',
+                        onTap: () {
+                          if (playlistSongs.isNotEmpty) {
+                            ref
+                                .read(audioPlayerProvider.notifier)
+                                .setQueueAndPlay(
+                                  playlistSongs,
+                                  initialIndex: 0,
+                                );
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TranslucentPillButton(
+                        icon: LucideIcons.shuffle,
+                        label: 'Shuffle',
+                        onTap: () {
+                          if (playlistSongs.isNotEmpty) {
+                            ref
+                                .read(audioPlayerProvider.notifier)
+                                .shuffleAndPlay(playlistSongs);
+                          }
+                        },
+                      ),
                     ),
                   ],
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Expanded(child: _collageTile(playlistSongs, 0)),
-                            Expanded(child: _collageTile(playlistSongs, 1)),
-                          ],
-                        ),
-                      ),
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Expanded(child: _collageTile(playlistSongs, 2)),
-                            Expanded(child: _collageTile(playlistSongs, 3)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
 
-        const SizedBox(height: 16),
-
-        // Playlist Title & Meta
-        Center(
-          child: Text(
-            playlist.name,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.4,
-              color: SoraColors.textPrimary,
+                const SizedBox(height: 16),
+              ],
             ),
           ),
         ),
-        const SizedBox(height: 4),
-        Center(
-          child: Text(
-            '${playlistSongs.length} songs • $durationLabel',
-            style: SoraTheme.artist,
-          ),
-        ),
-
-        const SizedBox(height: 16),
-
-        // Action Row: Play & Shuffle side-by-side
-        Row(
-          children: [
-            Expanded(
-              child: TranslucentPillButton(
-                icon: LucideIcons.play,
-                label: 'Play',
-                onTap: () {
-                  if (playlistSongs.isNotEmpty) {
-                    ref
-                        .read(audioPlayerProvider.notifier)
-                        .setQueueAndPlay(playlistSongs, initialIndex: 0);
-                  }
-                },
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TranslucentPillButton(
-                icon: LucideIcons.shuffle,
-                label: 'Shuffle',
-                onTap: () {
-                  if (playlistSongs.isNotEmpty) {
-                    ref
-                        .read(audioPlayerProvider.notifier)
-                        .shuffleAndPlay(playlistSongs);
-                  }
-                },
-              ),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 16),
 
         if (playlistSongs.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 28),
-            child: Center(
-              child: Text(
-                'No songs in this playlist yet.\nTap "..." on any track to add it here.',
-                textAlign: TextAlign.center,
-                style: SoraTheme.artist,
+          const SliverPadding(
+            padding: EdgeInsets.fromLTRB(20, 28, 20, 160),
+            sliver: SliverToBoxAdapter(
+              child: Center(
+                child: Text(
+                  'No songs in this playlist yet.\nTap "..." on any track to add it here.',
+                  textAlign: TextAlign.center,
+                  style: SoraTheme.artist,
+                ),
               ),
             ),
           )
         else
-          ...List.generate(playlistSongs.length, (i) {
-            final song = playlistSongs[i];
-            return TrackListTile(
-              song: song,
-              index: i + 1,
-              showDivider: i < playlistSongs.length - 1,
-              onRemoveFromPlaylist: playlist.songIds.contains(song.id)
-                  ? () => ref
-                        .read(playlistsProvider.notifier)
-                        .removeSongFromPlaylist(playlist.id, song.id)
-                  : null,
-              onTap: () {
-                ref
-                    .read(audioPlayerProvider.notifier)
-                    .setQueueAndPlay(playlistSongs, initialIndex: i);
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 160),
+            sliver: SliverList.builder(
+              itemCount: playlistSongs.length,
+              itemBuilder: (_, i) {
+                final song = playlistSongs[i];
+                return RepaintBoundary(
+                  child: TrackListTile(
+                    song: song,
+                    index: i + 1,
+                    showDivider: i < playlistSongs.length - 1,
+                    onRemoveFromPlaylist: playlist.songIds.contains(song.id)
+                        ? () => ref
+                              .read(playlistsProvider.notifier)
+                              .removeSongFromPlaylist(playlist.id, song.id)
+                        : null,
+                    onTap: () {
+                      ref
+                          .read(audioPlayerProvider.notifier)
+                          .setQueueAndPlay(playlistSongs, initialIndex: i);
+                    },
+                  ),
+                );
               },
-            );
-          }),
+            ),
+          ),
       ],
     );
   }

@@ -42,16 +42,16 @@ const _sampleTrack2 = SoraSong(
 );
 
 List<SoraSong> _manyTracks() => List.generate(
-      12,
-      (i) => SoraSong(
-        id: -(i + 10),
-        title: 'Track ${i + 1}',
-        artist: 'Artist ${i + 1}',
-        album: 'Favorites',
-        durationMs: 180000,
-        data: '/storage/emulated/0/Music/Favorites/Track_${i + 1}.mp3',
-      ),
-    );
+  12,
+  (i) => SoraSong(
+    id: -(i + 10),
+    title: 'Track ${i + 1}',
+    artist: 'Artist ${i + 1}',
+    album: 'Favorites',
+    durationMs: 180000,
+    data: '/storage/emulated/0/Music/Favorites/Track_${i + 1}.mp3',
+  ),
+);
 
 class _FakePlayerNotifier extends AudioPlayerNotifier {
   _FakePlayerNotifier() : super() {
@@ -284,7 +284,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Scroll down slightly so both tracks sit clearly above the dock
-      await tester.drag(find.byType(ListView).first, const Offset(0, -160));
+      await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -160));
       await tester.pumpAndSettle();
 
       // Long press first track in All Tracks

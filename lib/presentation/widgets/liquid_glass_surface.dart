@@ -275,8 +275,8 @@ class _RenderLiquidGlassBackdrop extends RenderProxyBox {
       final globalTopLeft = localToGlobal(Offset.zero);
       final dpr = _devicePixelRatio;
 
-      _shader?.dispose();
-      _shader = _program!.fragmentShader()
+      _shader ??= _program!.fragmentShader();
+      _shader!
         ..setFloat(2, globalTopLeft.dx * dpr)
         ..setFloat(3, globalTopLeft.dy * dpr)
         ..setFloat(4, size.width * dpr)

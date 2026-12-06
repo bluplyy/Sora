@@ -105,12 +105,20 @@ class _ArtworkBoxState extends ConsumerState<ArtworkBox> {
   }
 
   Widget _buildImage(Uint8List bytes) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final int? targetCacheWidth =
+        (widget.width != null && widget.width!.isFinite)
+            ? (widget.width! * dpr).round().clamp(32, 1024)
+            : null;
+    final isThumb = widget.width != null && widget.width! <= 64;
+
     return Image.memory(
       bytes,
       width: double.infinity,
       height: double.infinity,
       fit: BoxFit.cover,
-      filterQuality: FilterQuality.medium,
+      cacheWidth: targetCacheWidth,
+      filterQuality: isThumb ? FilterQuality.low : FilterQuality.medium,
       gaplessPlayback: true,
       errorBuilder: (_, _, _) => _placeholder(),
     );

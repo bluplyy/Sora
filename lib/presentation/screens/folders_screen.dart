@@ -60,162 +60,185 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
         ? (folderGroups[_selectedFolder] ?? const <SoraSong>[])
         : songs;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 160),
-      children: [
-        // Header Row: "Folders" or "<Folder Name>"
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            _selectedFolder != null
-                ? Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => setState(() => _selectedFolder = null),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            LucideIcons.chevronLeft,
-                            size: 22,
-                            color: SoraColors.accentPrimary,
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              _selectedFolder!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: SoraTheme.screenTitle.copyWith(fontSize: 24),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : const Text('Folders', style: SoraTheme.screenTitle),
-          ],
-        ),
-
-        const SizedBox(height: 16),
-
-        // Directories List Card (only on root view)
-        if (_selectedFolder == null && folderNames.isNotEmpty) ...[
-          Container(
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: SoraColors.surfaceCard,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: SoraColors.divider, width: 1),
-            ),
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+          sliver: SliverToBoxAdapter(
             child: Column(
-              children: List.generate(folderNames.length, (i) {
-                final name = folderNames[i];
-                final count = folderGroups[name]!.length;
-                final isLast = i == folderNames.length - 1;
-
-                return InkWell(
-                  onTap: () => setState(() => _selectedFolder = name),
-                  child: Container(
-                    height: 62,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(
-                      border: !isLast
-                          ? const Border(
-                              bottom: BorderSide(
-                                color: SoraColors.divider,
-                                width: 1,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header Row: "Folders" or "<Folder Name>"
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _selectedFolder != null
+                        ? Expanded(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () =>
+                                  setState(() => _selectedFolder = null),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    LucideIcons.chevronLeft,
+                                    size: 22,
+                                    color: SoraColors.accentPrimary,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      _selectedFolder!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: SoraTheme.screenTitle.copyWith(
+                                        fontSize: 24,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            )
-                          : null,
+                            ),
+                          )
+                        : const Text('Folders', style: SoraTheme.screenTitle),
+                  ],
+                ),
+
+                const SizedBox(height: 16),
+
+                // Directories List Card (only on root view)
+                if (_selectedFolder == null && folderNames.isNotEmpty) ...[
+                  Container(
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: SoraColors.surfaceCard,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: SoraColors.divider, width: 1),
                     ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: SoraColors.bgPrimary,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: SoraColors.divider,
-                              width: 1,
+                    child: Column(
+                      children: List.generate(folderNames.length, (i) {
+                        final name = folderNames[i];
+                        final count = folderGroups[name]!.length;
+                        final isLast = i == folderNames.length - 1;
+
+                        return InkWell(
+                          onTap: () => setState(() => _selectedFolder = name),
+                          child: Container(
+                            height: 62,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: BoxDecoration(
+                              border: !isLast
+                                  ? const Border(
+                                      bottom: BorderSide(
+                                        color: SoraColors.divider,
+                                        width: 1,
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: SoraColors.bgPrimary,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: SoraColors.divider,
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    LucideIcons.folder,
+                                    size: 19,
+                                    color: SoraColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                          color: SoraColors.textPrimary,
+                                        ),
+                                      ),
+                                      Text(
+                                        '$count tracks',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: SoraColors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(
+                                  LucideIcons.chevronRight,
+                                  size: 16,
+                                  color: SoraColors.textMuted,
+                                ),
+                              ],
                             ),
                           ),
-                          child: const Icon(
-                            LucideIcons.folder,
-                            size: 19,
-                            color: SoraColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color: SoraColors.textPrimary,
-                                ),
-                              ),
-                              Text(
-                                '$count tracks',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: SoraColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(
-                          LucideIcons.chevronRight,
-                          size: 16,
-                          color: SoraColors.textMuted,
-                        ),
-                      ],
+                        );
+                      }),
                     ),
                   ),
-                );
-              }),
+                  const SizedBox(height: 16),
+                ],
+
+                // Section Label: AUDIO FILES
+                const Text('AUDIO FILES', style: SoraTheme.sectionLabel),
+                const SizedBox(height: 6),
+              ],
             ),
           ),
-          const SizedBox(height: 16),
-        ],
-
-        // Section Label: AUDIO FILES
-        const Text('AUDIO FILES', style: SoraTheme.sectionLabel),
-        const SizedBox(height: 6),
+        ),
 
         if (visibleSongs.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 32),
-            child: Center(
-              child: Text(
-                'No local audio files found in this folder.',
-                textAlign: TextAlign.center,
-                style: SoraTheme.artist,
+          const SliverPadding(
+            padding: EdgeInsets.fromLTRB(20, 32, 20, 160),
+            sliver: SliverToBoxAdapter(
+              child: Center(
+                child: Text(
+                  'No local audio files found in this folder.',
+                  textAlign: TextAlign.center,
+                  style: SoraTheme.artist,
+                ),
               ),
             ),
           )
         else
-          ...List.generate(visibleSongs.length, (i) {
-            final song = visibleSongs[i];
-            return TrackListTile(
-              song: song,
-              showDivider: i < visibleSongs.length - 1,
-              onTap: () {
-                ref
-                    .read(audioPlayerProvider.notifier)
-                    .setQueueAndPlay(visibleSongs, initialIndex: i);
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 160),
+            sliver: SliverList.builder(
+              itemCount: visibleSongs.length,
+              itemBuilder: (_, i) {
+                final song = visibleSongs[i];
+                return RepaintBoundary(
+                  child: TrackListTile(
+                    song: song,
+                    showDivider: i < visibleSongs.length - 1,
+                    onTap: () {
+                      ref
+                          .read(audioPlayerProvider.notifier)
+                          .setQueueAndPlay(visibleSongs, initialIndex: i);
+                    },
+                  ),
+                );
               },
-            );
-          }),
+            ),
+          ),
       ],
     );
   }
