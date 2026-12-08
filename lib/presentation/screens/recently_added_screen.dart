@@ -9,8 +9,6 @@ import '../../logic/audio_player_notifier.dart';
 import '../widgets/artwork_box.dart';
 import '../widgets/track_options_sheet.dart';
 
-enum _RecentSortMode { recentlyAdded, titleAsc, artistAsc }
-
 /// 08 — Recently Added (See All) matching pen.dev (heMgq)
 class RecentlyAddedScreen extends ConsumerStatefulWidget {
   final VoidCallback? onBack;
@@ -23,50 +21,10 @@ class RecentlyAddedScreen extends ConsumerStatefulWidget {
 }
 
 class _RecentlyAddedScreenState extends ConsumerState<RecentlyAddedScreen> {
-  _RecentSortMode _sortMode = _RecentSortMode.recentlyAdded;
-
   List<SoraSong> _sortedSongs(List<SoraSong> songs) {
     final copy = List<SoraSong>.from(songs);
-    switch (_sortMode) {
-      case _RecentSortMode.recentlyAdded:
-        copy.sort((a, b) => (b.dateAdded ?? 0).compareTo(a.dateAdded ?? 0));
-      case _RecentSortMode.titleAsc:
-        copy.sort(
-          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-        );
-      case _RecentSortMode.artistAsc:
-        copy.sort(
-          (a, b) => a.artist.toLowerCase().compareTo(b.artist.toLowerCase()),
-        );
-    }
+    copy.sort((a, b) => (b.dateAdded ?? 0).compareTo(a.dateAdded ?? 0));
     return copy;
-  }
-
-  String get _sortLabel {
-    switch (_sortMode) {
-      case _RecentSortMode.recentlyAdded:
-        return 'Newest First';
-      case _RecentSortMode.titleAsc:
-        return 'Title A–Z';
-      case _RecentSortMode.artistAsc:
-        return 'Artist A–Z';
-    }
-  }
-
-  void _cycleSort() {
-    setState(() {
-      final values = _RecentSortMode.values;
-      _sortMode = values[(_sortMode.index + 1) % values.length];
-    });
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          duration: const Duration(milliseconds: 1400),
-          content: Text('Sorted by $_sortLabel'),
-          backgroundColor: SoraColors.surfaceCard,
-        ),
-      );
   }
 
   @override
@@ -90,9 +48,9 @@ class _RecentlyAddedScreenState extends ConsumerState<RecentlyAddedScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Top Nav Bar: < Library + 32x32 circular Sort button
+                        // Top Nav Bar: < Library
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          mainAxisAlignment: MainAxisAlignment.start,
                           children: [
                             GestureDetector(
                               behavior: HitTestBehavior.opaque,
@@ -120,27 +78,6 @@ class _RecentlyAddedScreenState extends ConsumerState<RecentlyAddedScreen> {
                                     ),
                                   ),
                                 ],
-                              ),
-                            ),
-                            GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: _cycleSort,
-                              child: Container(
-                                width: 32,
-                                height: 32,
-                                decoration: BoxDecoration(
-                                  color: SoraColors.surfaceCard,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: SoraColors.divider,
-                                    width: 1,
-                                  ),
-                                ),
-                                child: const Icon(
-                                  LucideIcons.arrowUpDown,
-                                  size: 15,
-                                  color: SoraColors.textPrimary,
-                                ),
                               ),
                             ),
                           ],
